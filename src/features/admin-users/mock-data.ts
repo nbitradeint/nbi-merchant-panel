@@ -1,0 +1,12 @@
+import type { AdminUser } from "./types";
+
+export const mockAdminUsers: AdminUser[] = [
+  { id: "1", name: "Super Admin", username: "superadmin", email: "superadmin@nbi.test", phone: "01700000000", altPhone: null, role: "super_admin", isActive: true, isBanned: false, bannedReason: null, lastLogin: "2026-11-12T08:05:00Z", createdAt: "2026-09-01T09:00:00Z" },
+  { id: "2", name: "Rahim Uddin", username: "emp-482913", email: "rahim@nbi.test", phone: "01712345678", altPhone: "01812345600", role: "manager", isActive: true, isBanned: false, bannedReason: null, lastLogin: "2026-11-11T14:20:00Z", createdAt: "2026-09-12T10:30:00Z" },
+  { id: "3", name: "Nusrat Jahan", username: "emp-317604", email: "nusrat@nbi.test", phone: "01812345679", altPhone: null, role: "admin", isActive: true, isBanned: false, bannedReason: null, lastLogin: "2026-11-12T05:40:00Z", createdAt: "2026-09-15T08:15:00Z" },
+  { id: "4", name: "Tanvir Hasan", username: "emp-905128", email: "tanvir@nbi.test", phone: "01912345670", altPhone: "01512345600", role: "data_entry", isActive: true, isBanned: false, bannedReason: null, lastLogin: "2026-11-10T10:10:00Z", createdAt: "2026-10-02T11:00:00Z" },
+  { id: "5", name: "Farzana Akter", username: "emp-264871", email: "farzana@nbi.test", phone: "01512345671", altPhone: null, role: "accountant", isActive: true, isBanned: false, bannedReason: null, lastLogin: "2026-11-09T09:30:00Z", createdAt: "2026-10-08T07:45:00Z" },
+  { id: "6", name: "Mahmud Hossain", username: "emp-738291", email: null, phone: "01612345672", altPhone: null, role: "officer", isActive: false, isBanned: false, bannedReason: null, lastLogin: "2026-10-30T12:00:00Z", createdAt: "2026-10-14T12:20:00Z" },
+  { id: "7", name: "Sabbir Ahmed", username: "emp-551039", email: "sabbir@nbi.test", phone: "01312345673", altPhone: "01412345600", role: "officer", isActive: true, isBanned: true, bannedReason: "Shared login credentials with another person", lastLogin: "2026-11-03T16:45:00Z", createdAt: "2026-10-20T09:10:00Z" },
+  { id: "8", name: "Ayesha Siddika", username: "emp-640822", email: "ayesha@nbi.test", phone: "01412345674", altPhone: null, role: "data_entry", isActive: true, isBanned: false, bannedReason: null, lastLogin: null, createdAt: "2026-11-03T10:00:00Z" },
+];
