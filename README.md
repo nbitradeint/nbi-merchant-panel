@@ -1,3 +1,3 @@
 ﻿# NBI Merchant Panel 
 
- link: https://merchant-nbipanel.vercel.app
+ Merchant Panel Website Link: https://merchant-nbipanel.vercel.app
