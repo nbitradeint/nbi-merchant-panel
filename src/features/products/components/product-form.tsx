@@ -21,6 +21,8 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { getProductImageUrl } from "../api";
 import { productFormSchema, type ProductFormValues } from "../schema";
 import type { IProduct, ProductSubmitPayload } from "../types";
+import { actionBar, formSkin, FormSteps } from "./product-form-ui";
+import { CameraCapture } from "./camera-capture";
 
 type ProductOptionDef = {
   code: string;
@@ -397,40 +399,8 @@ export function ProductForm({
 
   return (
 
-      <form onSubmit={submitFinal} noValidate className="w-full space-y-5">
-      {/* Step Indicator */}
-      <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 text-sm">
-        <button
-          type="button"
-          onClick={() => setStep(1)}
-          className={cn(
-            "flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 font-medium",
-            step === 1 ? "bg-emerald-50 text-emerald-700" : "text-muted hover:text-ink"
-          )}
-        >
-          <span className="flex size-5 items-center justify-center rounded-full bg-emerald-600 text-xs text-white">1</span>
-          Product Info, Pricing & Media
-        </button>
-        <span className="text-muted">/</span>
-        <button
-          type="button"
-          onClick={() => void goToStep2()}
-          className={cn(
-            "flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 font-medium",
-            step === 2 ? "bg-emerald-50 text-emerald-700" : "text-muted hover:text-ink"
-          )}
-        >
-          <span
-            className={cn(
-              "flex size-5 items-center justify-center rounded-full text-xs",
-              step === 2 ? "bg-emerald-600 text-white" : "bg-muted/20 text-ink"
-            )}
-          >
-            2
-          </span>
-          Wholesale, Stock & Description
-        </button>
-      </div>
+      <form onSubmit={submitFinal} noValidate className={formSkin}>
+      <FormSteps step={step} onSelect={(n) => (n === 1 ? setStep(1) : void goToStep2())} />
 
       {/* ================= STEP 1 ================= */}
       {step === 1 && (
@@ -442,65 +412,8 @@ export function ProductForm({
                 Product, Catalog & Banners
               </h3>
 
-              {/* <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Input
-                  id="product_title"
-                  label="Product Title *"
-                  placeholder="e.g. Turtle Neck Full Sleeves"
-                  error={errors.product_title?.message}
-                  {...register("product_title")}
-                />
-                {lockedMerchant ? (
-                  <Input
-                    id="locked_merchant_name"
-                    label="Merchant *"
-                    value={lockedMerchant.shop_name}
-                    readOnly
-                    className="bg-canvas font-medium text-ink"
-                  />
-                ) : (
-                  <Controller
-                    control={control}
-                    name="merchant_id"
-                    render={({ field }) => (
-                      <Select
-                        id="merchant_id"
-                        label="Merchant *"
-                        error={errors.merchant_id?.message}
-                        value={field.value}
-                        onChange={(e) => {
-                          const nextMerchantId = e.target.value;
-                          field.onChange(nextMerchantId);
-                          const chosen = activeMerchants.find((m) => m._id === nextMerchantId);
-                          const chosenTypeId =
-                            typeof chosen?.type_id === "string"
-                              ? chosen.type_id
-                              : Array.isArray(chosen?.type_id)
-                              ? chosen.type_id[0] ?? ""
-                              : "";
-                          setValue("type_id", chosenTypeId);
-                          setValue("product_category", "");
-                          setValue("product_subcategory", "");
-                          setCatSearch("");
-                          setSubCatSearch("");
-                        }}
-                      >
-                        <option value="">Select merchant...</option>
-                        {activeMerchants.map((m) => {
-                          const mActive = (m.is_active ?? true) && !m.is_banned && !m.is_closed;
-                          return (
-                            <option key={m._id} value={m._id} disabled={!mActive}>
-                              {m.shop_name}{!mActive ? " (Inactive)" : ""}
-                            </option>
-                          );
-                        })}
-                      </Select>
-                    )}
-                  />
-                )}
-              </div> */}
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-1">
                 <div className={lockedMerchant ? "sm:col-span-2" : undefined}>
                   <Input
                     id="product_title"
@@ -511,46 +424,6 @@ export function ProductForm({
                   />
                 </div>
 
-                {!lockedMerchant && (
-                  <Controller
-                    control={control}
-                    name="merchant_id"
-                    render={({ field }) => (
-                      <Select
-                        id="merchant_id"
-                        label="Merchant *"
-                        error={errors.merchant_id?.message}
-                        value={field.value}
-                        onChange={(e) => {
-                          const nextMerchantId = e.target.value;
-                          field.onChange(nextMerchantId);
-                          const chosen = activeMerchants.find((m) => m._id === nextMerchantId);
-                          const chosenTypeId =
-                            typeof chosen?.type_id === "string"
-                              ? chosen.type_id
-                              : Array.isArray(chosen?.type_id)
-                              ? chosen.type_id[0] ?? ""
-                              : "";
-                          setValue("type_id", chosenTypeId);
-                          setValue("product_category", "");
-                          setValue("product_subcategory", "");
-                          setCatSearch("");
-                          setSubCatSearch("");
-                        }}
-                      >
-                        <option value="">Select merchant...</option>
-                        {activeMerchants.map((m) => {
-                          const mActive = (m.is_active ?? true) && !m.is_banned && !m.is_closed;
-                          return (
-                            <option key={m._id} value={m._id} disabled={!mActive}>
-                              {m.shop_name}{!mActive ? " (Inactive)" : ""}
-                            </option>
-                          );
-                        })}
-                      </Select>
-                    )}
-                  />
-                )}
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -638,7 +511,7 @@ export function ProductForm({
                   )}
                 />
               </div>
-
+{/* 
               <div className="grid grid-cols-1 gap-4 border-t border-line pt-4 sm:grid-cols-2">
                 <SingleFileUpload
                   label="Web Image (web_img)"
@@ -666,7 +539,46 @@ export function ProductForm({
                   disabled={isSubmitting}
                   hint=""
                 />
-              </div>
+              </div> */}
+              <div className="space-y-2">
+                    <SingleFileUpload
+                      label="Web Image (web_img)"
+                      required={!isEdit}
+                      value={webImgFile}
+                      error={webImgError}
+                      onChange={(file) => { setWebImgFile(file); setWebImgError(undefined); }}
+                      currentUrl={getProductImageUrl(initialProduct?.web_img)}
+                      disabled={isSubmitting}
+                      hint=""
+                    />
+                    <CameraCapture
+                      width={1200}
+                      height={1200}
+                      fileName="web"
+                      disabled={isSubmitting}
+                      onCapture={(file) => { setWebImgFile(file); setWebImgError(undefined); }}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <SingleFileUpload
+                      label="App Image (app_img)"
+                      required={!isEdit}
+                      value={appImgFile}
+                      error={appImgError}
+                      onChange={(file) => { setAppImgFile(file); setAppImgError(undefined); }}
+                      currentUrl={getProductImageUrl(initialProduct?.app_img)}
+                      disabled={isSubmitting}
+                      hint=""
+                    />
+                    <CameraCapture
+                      width={1080}
+                      height={1080}
+                      fileName="app"
+                      disabled={isSubmitting}
+                      onCapture={(file) => { setAppImgFile(file); setAppImgError(undefined); }}
+                    />
+                  </div>
             </section>
 
             {/* RIGHT CARD */}
@@ -765,7 +677,7 @@ export function ProductForm({
             </section>
           </div>
 
-          <div className="flex justify-end gap-3">
+          <div className={`${actionBar} justify-end`}>
             {onCancel && (
               <Button type="button" variant="secondary" onClick={onCancel}>
                 Cancel
@@ -793,7 +705,7 @@ export function ProductForm({
                   <input
                     type="checkbox"
                     {...register("wholesale.enabled")}
-                    className="size-4 accent-emerald-600"
+                    className="size-4 accent-[#16a34a]"
                   />
                   Enable Wholesale Pricing
                 </label>
@@ -858,7 +770,7 @@ export function ProductForm({
                           className={cn(
                             "[&_h1]:text-xl [&_h1]:font-bold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:text-base [&_h3]:font-semibold",
                             "[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5",
-                            "[&_a]:text-emerald-700 [&_a]:underline",
+                            "[&_a]:text-[#1d4ed8] [&_a]:underline",
                             "[&_table]:my-2 [&_table]:w-auto [&_table]:border-collapse [&_table]:bg-white [&_table]:text-sm",
                             "[&_th]:border [&_th]:border-slate-300 [&_th]:bg-white [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:font-normal",
                             "[&_td]:border [&_td]:border-slate-300 [&_td]:bg-white [&_td]:px-2.5 [&_td]:py-1.5"
@@ -895,15 +807,15 @@ export function ProductForm({
 
               <div className="flex flex-wrap gap-5 rounded-lg border border-line bg-canvas p-3 text-sm">
                 <label className="flex cursor-pointer items-center gap-2">
-                  <input type="checkbox" {...register("show_on_web")} className="size-4 accent-emerald-600" />
+                  <input type="checkbox" {...register("show_on_web")} className="size-4 accent-[#16a34a]" />
                   Show on Web
                 </label>
                 <label className="flex cursor-pointer items-center gap-2">
-                  <input type="checkbox" {...register("favourite_product_by_nbi")} className="size-4 accent-emerald-600" />
+                  <input type="checkbox" {...register("favourite_product_by_nbi")} className="size-4 accent-[#16a34a]" />
                   Favourite by NBI
                 </label>
                 <label className="flex cursor-pointer items-center gap-2">
-                  <input type="checkbox" {...register("favourite_product_by_merchant")} className="size-4 accent-emerald-600" />
+                  <input type="checkbox" {...register("favourite_product_by_merchant")} className="size-4 accent-[#16a34a]" />
                   Favourite by Merchant
                 </label>
               </div>
@@ -916,7 +828,7 @@ export function ProductForm({
                   <input
                     type="checkbox"
                     {...register("has_variant")}
-                    className="size-4 accent-emerald-600"
+                    className="size-4 accent-[#16a34a]"
                   />
                   Variants
                 </label>
@@ -1056,7 +968,7 @@ export function ProductForm({
                                       type="checkbox"
                                       checked={opt.selectedSuggested.includes(val)}
                                       onChange={() => toggleSuggested(val)}
-                                      className="size-3.5 accent-emerald-600"
+                                      className="size-3.5 accent-[#16a34a]"
                                     />
                                     {val}
                                   </label>
@@ -1101,7 +1013,7 @@ export function ProductForm({
                                   {opt.customValues.map((cv) => (
                                     <span
                                       key={cv}
-                                      className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700"
+                                      className="inline-flex items-center gap-1 rounded-full border border-[#1d4ed8]/20 bg-[#1d4ed8]/10 px-2.5 py-0.5 text-xs font-medium text-[#1d4ed8]"
                                     >
                                       {cv}
                                       <button
@@ -1126,7 +1038,7 @@ export function ProductForm({
             </section>
           </div>
 
-          <div className="flex justify-between gap-3">
+          <div className={`${actionBar} justify-between`}>
             <Button type="button" variant="secondary" onClick={() => setStep(1)} disabled={isSubmitting}>
               <ArrowLeft size={16} /> Back
             </Button>

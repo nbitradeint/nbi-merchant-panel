@@ -1,12 +1,10 @@
 "use client";
 
-import { Heart, Package, Pencil } from "lucide-react";
+import { Heart, Package } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DataTable, type Column } from "@/components/ui/data-table";
 import { Pagination } from "@/components/ui/pagination";
 import { RefreshButton } from "@/components/ui/refresh-button";
 import { SearchInput } from "@/components/ui/search-input";
@@ -24,9 +22,11 @@ import {
 } from "../slice";
 import type { IProduct } from "../types";
 import { ProductDialog } from "./product-dialog";
+import { ProductsTable } from "./products-table";
 
-export function ProductsList() {
+export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
   const dispatch = useAppDispatch();
+
   const {
     items: products,
     page,
@@ -46,14 +46,55 @@ export function ProductsList() {
   } = useAppSelector((state) => state.typesManagement);
 
   const debouncedSearch = useDebouncedValue(search, 300);
-  const currentQueryKey = `${page}:${limit}:${debouncedSearch.trim()}`;
+  // The slice must build lastQueryKey in this same format
+  const currentQueryKey = `${merchantId}:${page}:${limit}:${debouncedSearch.trim()}`;
   const [editing, setEditing] = useState<IProduct | null>(null);
   const [togglingFavIds, setTogglingFavIds] = useState<Record<string, boolean>>({});
 
+  const [stockFilter, setStockFilter] = useState<"all" | "low" | "out">("all");
+
+  // Quick stock filters work on the products of the current page
+  const isOut = (p: IProduct) => (p.stock?.quantity ?? 0) <= 0;
+  const isLow = (p: IProduct) => !isOut(p) && p.stock?.quantity <= (p.stock?.low_stock_alert ?? 0);
+  const rows = products.filter((p) =>
+    stockFilter === "low" ? isLow(p) : stockFilter === "out" ? isOut(p) : true
+  );
+  const stockTabs = [
+    { id: "all", label: "All", count: products.length },
+    { id: "low", label: "Low stock", count: products.filter(isLow).length },
+    { id: "out", label: "Out of stock", count: products.filter(isOut).length },
+  ] as const;
+
+  const renderStock = (p: IProduct) => (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold",
+        isOut(p)
+          ? "bg-red-500/10 text-red-600"
+          : isLow(p)
+            ? "bg-amber-500/10 text-amber-600"
+            : "bg-[#16a34a]/10 text-[#16a34a]"
+      )}
+    >
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+      {isOut(p) ? "Out of stock" : `${p.stock.quantity} ${isLow(p) ? "left" : "in stock"}`}
+    </span>
+  );
+
+  const loadProducts = () =>
+    dispatch(fetchProductsPage({ page, limit, search: debouncedSearch, merchantId }));
+
   useEffect(() => {
     if (lastQueryKey === currentQueryKey) return;
-    void dispatch(fetchProductsPage({ page, limit, search: debouncedSearch }));
-  }, [dispatch, page, limit, debouncedSearch, lastQueryKey, currentQueryKey]);
+
+    // Go back to page 1 when the merchant changes
+    if (lastQueryKey && !lastQueryKey.startsWith(`${merchantId}:`) && page !== 1) {
+      dispatch(setProductPage(1));
+      return;
+    }
+
+    void dispatch(fetchProductsPage({ page, limit, search: debouncedSearch, merchantId }));
+  }, [dispatch, page, limit, debouncedSearch, merchantId, lastQueryKey, currentQueryKey]);
 
   const handleToggleProductActive = async (p: IProduct, nextActive: boolean) => {
     if (!p._id) return;
@@ -178,79 +219,6 @@ export function ProductsList() {
     </div>
   );
 
-  const columns: Column<IProduct>[] = [
-    { header: "Product", cell: productIdentity },
-    {
-      header: "Retail Price",
-      cell: (p) => (
-        <div className="whitespace-nowrap">
-          <span className="font-medium text-ink">
-            ৳{p.retail?.sale_price ?? p.retail?.price ?? 0}
-          </span>
-          {(p.retail?.less_amount ?? 0) > 0 && (
-            <span className="ml-1.5 text-xs text-muted line-through">৳{p.retail.price}</span>
-          )}
-        </div>
-      ),
-      className: "whitespace-nowrap",
-    },
-    {
-      header: "Stock",
-      cell: (p) => (
-        <span
-          className={
-            p.stock?.quantity <= (p.stock?.low_stock_alert ?? 0)
-              ? "font-medium text-red-600"
-              : "text-ink"
-          }
-        >
-          {p.stock?.quantity ?? 0}
-        </span>
-      ),
-      className: "whitespace-nowrap",
-    },
-    {
-      header: "Wholesale",
-      cell: (p) =>
-        p.wholesale?.enabled ? (
-          <Badge variant="success">
-            ৳{p.wholesale.price} ({p.wholesale.min_quantity}+)
-          </Badge>
-        ) : (
-          <Badge>Retail Only</Badge>
-        ),
-      className: "whitespace-nowrap",
-    },
-    {
-      header: "Status",
-      cell: (p) => (
-        <StatusToggle
-          checked={p.is_active ?? true}
-          itemName={p.product_title}
-          showLabel
-          onToggle={(is_active) => handleToggleProductActive(p, is_active)}
-        />
-      ),
-      className: "whitespace-nowrap",
-    },
-    {
-      header: "Favorite by NBI",
-      cell: renderFavoriteButton,
-      className: "whitespace-nowrap text-center",
-    },
-    {
-      header: "Actions",
-      cell: (p) => (
-        <div className="flex justify-end">
-          <Button size="sm" variant="secondary" onClick={() => setEditing(p)}>
-            <Pencil size={14} /> Edit
-          </Button>
-        </div>
-      ),
-      className: "whitespace-nowrap text-right",
-    },
-  ];
-
   return (
     <>
       <PageHeader
@@ -262,26 +230,50 @@ export function ProductsList() {
             label="Refresh"
             isRefreshing={loading && products.length > 0}
             onRefresh={async () => {
-              await dispatch(fetchProductsPage({ page, limit, search: debouncedSearch }));
+              await loadProducts();
             }}
           />
         }
       />
 
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-line bg-surface p-3 lg:flex-row lg:items-center lg:justify-between">
         <SearchInput
           value={search}
           onChange={(val) => dispatch(setProductSearch(val))}
           placeholder="Search title, barcode, slug..."
           ariaLabel="Search products"
         />
-        <p className="text-sm text-muted">
-          Showing {products.length} of {total} products
-        </p>
+        <div
+          role="group"
+          aria-label="Filter this page by stock"
+          className="flex gap-1 overflow-x-auto rounded-xl bg-hover p-1"
+        >
+          {stockTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              aria-pressed={stockFilter === tab.id}
+              onClick={() => setStockFilter(tab.id)}
+              className={cn(
+                "flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-[#16a34a]",
+                stockFilter === tab.id
+                  ? "bg-[#1d4ed8] text-white shadow-md shadow-[#1d4ed8]/30"
+                  : "text-muted hover:text-ink"
+              )}
+            >
+              {tab.label}
+              <span className="text-xs tabular-nums opacity-75">{tab.count}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
+      <p className="mb-2 px-1 text-sm text-muted">
+        Showing {rows.length} of {total} products
+      </p>
+
       {loading && products.length === 0 ? (
-        <div className="space-y-3 rounded-xl border border-line bg-surface p-6">
+        <div className="space-y-3 rounded-2xl border border-line bg-surface p-6">
           {[0, 1, 2, 3].map((n) => (
             <div key={n} className="h-12 animate-pulse rounded-lg bg-hover" />
           ))}
@@ -290,54 +282,33 @@ export function ProductsList() {
         <div className="rounded-xl border border-line bg-surface px-6 py-10 text-center">
           <Package size={28} className="mx-auto mb-2 text-muted" />
           <p className="mb-3 text-sm text-red-600">{error}</p>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => void dispatch(fetchProductsPage({ page, limit, search: debouncedSearch }))}
-          >
+          <Button size="sm" variant="secondary" onClick={() => void loadProducts()}>
             Try Again
           </Button>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-line bg-surface">
-          <DataTable
-            rows={products}
-            columns={columns}
-            rowKey={(p) => p._id || p.product_slug || p.product_title}
-            emptyMessage={search ? "No products match your search." : "No products found."}
-            renderCard={(p) => (
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  {productIdentity(p)}
-                  <div className="flex items-center gap-2">
-                    {renderFavoriteButton(p)}
-                    <StatusToggle
-                      checked={p.is_active ?? true}
-                      itemName={p.product_title}
-                      showLabel
-                      onToggle={(is_active) => handleToggleProductActive(p, is_active)}
-                    />
-                  </div>
-                </div>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                  <dt className="text-muted">Retail Price</dt>
-                  <dd className="text-ink">৳{p.retail?.sale_price ?? p.retail?.price ?? 0}</dd>
-                  <dt className="text-muted">Stock</dt>
-                  <dd className="text-ink">{p.stock?.quantity ?? 0}</dd>
-                  <dt className="text-muted">Wholesale</dt>
-                  <dd className="text-ink">
-                    {p.wholesale?.enabled
-                      ? `৳${p.wholesale.price} (${p.wholesale.min_quantity}+)`
-                      : "Retail Only"}
-                  </dd>
-                </dl>
-                <div className="flex justify-end pt-1">
-                  <Button size="sm" variant="secondary" onClick={() => setEditing(p)}>
-                    <Pencil size={14} /> Edit
-                  </Button>
-                </div>
-              </div>
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+          <ProductsTable
+            rows={rows}
+            emptyMessage={
+              stockFilter !== "all"
+                ? "No products with this stock status on this page."
+                : search
+                  ? "No products match your search."
+                  : "No products found."
+            }
+            renderIdentity={productIdentity}
+            renderStock={renderStock}
+            renderStatus={(p) => (
+              <StatusToggle
+                checked={p.is_active ?? true}
+                itemName={p.product_title}
+                showLabel
+                onToggle={(is_active) => handleToggleProductActive(p, is_active)}
+              />
             )}
+            renderFavorite={renderFavoriteButton}
+            onEdit={setEditing}
           />
           <Pagination
             page={page}

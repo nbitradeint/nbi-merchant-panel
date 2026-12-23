@@ -1,0 +1,332 @@
+"use client";
+
+import { Eye } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { PageHeader } from "@/components/layout/page-header";
+import { Pagination } from "@/components/ui/pagination";
+import { RefreshButton } from "@/components/ui/refresh-button";
+import { SearchInput } from "@/components/ui/search-input";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { cn } from "@/lib/cn";
+import { label, NEXT_STATUS, OrderDetails } from "./order-details";
+
+// Change this if your Next.js proxy route has a different path
+const API_URL = "/api/v1/customer-order/merchant/sub-orders";
+const LIMIT = 10;
+
+type Order = {
+  id: string;
+  number: string;
+  customer: string;
+  phone: string;
+  items: number;
+  total: number;
+  status: string;
+  date: string;
+  raw: any;
+};
+
+const STATUSES = [
+  "PENDING", "CONFIRMED", "PACKED", "SHIPPED",
+  "DELIVERED", "CANCELLED", "RETURN_REQUESTED", "RETURNED",
+];
+
+function toOrder(o: any): Order {
+  const address = o.order_id?.shipping_address;
+  return {
+    id: String(o._id),
+    number: o.sub_order_number ?? "-",
+    customer: address?.recipient_name ?? "-",
+    phone: address?.phone ?? "",
+    items: (o.items ?? []).reduce((sum: number, i: any) => sum + (i.quantity ?? 0), 0),
+    total: o.total ?? 0,
+    status: o.status ?? "PENDING",
+    date: o.created_at ?? "",
+    raw: o,
+  };
+}
+
+function statusStyle(status: string) {
+  const s = status.toLowerCase();
+  if (/deliver|complete/.test(s)) return "bg-[#16a34a]/10 text-[#16a34a]";
+  if (/cancel|reject|return/.test(s)) return "bg-red-500/10 text-red-600";
+  if (/pending/.test(s)) return "bg-amber-500/10 text-amber-600";
+  return "bg-[#1d4ed8]/10 text-[#1d4ed8]";
+}
+
+const formatDate = (value: string) =>
+  value
+    ? new Date(value).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })
+    : "-";
+
+export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  // created_at is stored in Bangladesh time
+  const daysAgo = (n: number) =>
+    new Date(Date.now() + (6 - n * 24) * 3600_000).toISOString().slice(0, 10);
+  const setRange = (start: string, end: string) => {
+    setFrom(start);
+    setTo(end);
+    setPage(1);
+  };
+
+  const query = useDebouncedValue(search, 300).trim();
+
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      setError("");
+      try {
+        const qs = new URLSearchParams({ page: String(page), limit: String(LIMIT) });
+        if (status !== "all") qs.set("status", status);
+        if (query) qs.set("search", query);
+        if (merchantId) qs.set("merchant_id", merchantId);
+        if (from) qs.set("from", from);
+        if (to) qs.set("to", to);
+        const res = await fetch(`${API_URL}?${qs.toString()}`, {
+          credentials: "same-origin",
+          signal,
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(json?.message || "Failed to load orders");
+        const list: any[] = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
+        setOrders(list.map(toOrder));
+        setTotal(json?.pagination?.total ?? json?.total ?? list.length);
+      } catch (err) {
+        if (signal?.aborted) return;
+        setError(err instanceof Error ? err.message : "Failed to load orders");
+      }
+      setLoading(false);
+    },
+    [page, status, query, merchantId, from, to]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  const updateStatus = async (id: string, next: string, note: string) => {
+    try {
+      const res = await fetch(`${API_URL}/${id}/status`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: next, note, cancel_reason: next === "CANCELLED" ? note : undefined }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.message || "Failed to update status");
+      toast.success(`Order marked ${label(next)}`);
+      await load();
+      return true;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update status");
+      return false;
+    }
+  };
+
+  const selected = orders.find((o) => o.id === selectedId);
+  const rows = orders;
+  const tabs = ["all", ...STATUSES];
+
+  const badge = (o: Order) => (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold capitalize",
+        statusStyle(o.status)
+      )}
+    >
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+      {o.status.replace(/_/g, " ").toLowerCase()}
+    </span>
+  );
+
+  return (
+    <>
+      <PageHeader
+        title="Orders"
+        description="Track the orders placed with your shop."
+        action={
+          <RefreshButton
+            size="md"
+            label="Refresh"
+            isRefreshing={loading && orders.length > 0}
+            onRefresh={async () => {
+              await load();
+            }}
+          />
+        }
+      />
+
+      <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-line bg-surface p-3 lg:flex-row lg:items-center lg:justify-between">
+        <SearchInput
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          placeholder="Search order, customer, phone..."
+          ariaLabel="Search orders"
+        />
+        <div className="flex gap-1 overflow-x-auto rounded-xl bg-hover p-1">
+          {tabs.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              aria-pressed={status === tab}
+              onClick={() => {
+                setStatus(tab);
+                setPage(1);
+              }}
+              className={cn(
+                "cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium capitalize transition-colors",
+                status === tab ? "bg-[#1d4ed8] text-white" : "text-muted hover:text-ink"
+              )}
+            >
+              {tab.replace(/_/g, " ").toLowerCase()}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-3 text-sm">
+        {(
+          [
+            ["From", from, (v: string) => setRange(v, to)],
+            ["To", to, (v: string) => setRange(from, v)],
+          ] as const
+        ).map(([name, value, onChange]) => (
+          <label key={name} className="space-y-1 text-muted">
+            <span className="block">{name}</span>
+            <input
+              type="date"
+              value={value}
+              min={name === "To" ? from : undefined}
+              max={name === "From" ? to : undefined}
+              onChange={(e) => onChange(e.target.value)}
+              className="rounded-xl border border-line bg-surface px-3 py-2 text-ink"
+            />
+          </label>
+        ))}
+        {(
+          [
+            ["Today", daysAgo(0), daysAgo(0)],
+            ["Last 7 days", daysAgo(6), daysAgo(0)],
+            ["All time", "", ""],
+          ] as const
+        ).map(([name, start, end]) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={from === start && to === end}
+            onClick={() => setRange(start, end)}
+            className={cn(
+              "cursor-pointer rounded-xl px-3 py-2 font-medium",
+              from === start && to === end ? "bg-[#1d4ed8] text-white" : "bg-hover text-muted"
+            )}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+        {loading && orders.length === 0 ? (
+          <div className="space-y-3 p-6">
+            {[0, 1, 2, 3].map((n) => (
+              <div key={n} className="h-12 animate-pulse rounded-lg bg-hover" />
+            ))}
+          </div>
+        ) : error ? (
+          <p className="px-6 py-14 text-center text-sm text-red-600">{error}</p>
+        ) : rows.length === 0 ? (
+          <p className="px-6 py-14 text-center text-sm text-muted">No orders found.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="border-b border-line bg-hover text-muted">
+                <tr>
+                  {["Order", "Customer", "Items", "Total", "Status", "Date", "Action"].map((h) => (
+                    <th key={h} className="px-4 py-3 text-left font-medium">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((o) => (
+                  <tr key={o.id} className="group transition-colors duration-200 hover:bg-[#1d4ed8]/5">
+                    <td className="whitespace-nowrap px-4 py-3 font-mono font-medium text-ink transition-shadow duration-300 group-hover:shadow-[inset_4px_0_0_#1d4ed8]">
+                      {o.number}
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="whitespace-nowrap font-medium text-ink">{o.customer}</p>
+                      <p className="text-xs text-muted">{o.phone}</p>
+                    </td>
+                    <td className="px-4 py-3 tabular-nums text-ink">{o.items}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-base font-semibold tabular-nums text-ink">
+                      ৳{o.total}
+                    </td>
+                    <td className="px-4 py-3">{badge(o)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-muted">{formatDate(o.date)}</td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        {NEXT_STATUS[o.status] && (
+                          <button
+                            type="button"
+                            onClick={() => void updateStatus(o.id, NEXT_STATUS[o.status][0], "")}
+                            disabled={loading}
+                            className="cursor-pointer rounded-xl bg-[#1d4ed8] px-3 py-1.5 text-xs font-semibold capitalize text-white disabled:opacity-50"
+                          >
+                            Mark {label(NEXT_STATUS[o.status][0])}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedId(o.id)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-hover px-3 py-1.5 text-xs font-semibold text-ink"
+                        >
+                          <Eye size={14} /> View
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <Pagination
+          page={page}
+          totalPages={Math.max(1, Math.ceil(total / LIMIT))}
+          total={total}
+          limit={LIMIT}
+          disabled={loading}
+          onChange={setPage}
+        />
+      </div>
+
+      {selected && (
+        <OrderDetails
+          key={selected.id}
+          order={selected.raw}
+          onClose={() => setSelectedId(null)}
+          onUpdate={updateStatus}
+        />
+      )}
+    </>
+  );
+}

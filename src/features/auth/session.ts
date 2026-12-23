@@ -46,14 +46,26 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   const raw = store.get(USER_COOKIE)?.value;
+
+
+
   if (!token || !raw) return null;
 
   const exp = getTokenExpiry(token);
   if (exp && exp * 1000 <= Date.now()) return null;
 
   try {
-    const parsed = sessionUserSchema.safeParse(decode(raw));
-    return parsed.success ? parsed.data : null;
+    const decoded = decode(raw);
+    const parsed = sessionUserSchema.safeParse(decoded);
+
+    console.log("Parsed session user:", parsed);
+    return parsed.success
+      ? {
+          ...parsed.data,
+          email: parsed.data.email ?? "",
+          merchant_id: (decoded as SessionUser).merchant_id,
+        }
+      : null;
   } catch {
     return null;
   }

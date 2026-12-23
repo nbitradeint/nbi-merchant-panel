@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const signInSchema = z.object({
-  email: z.string().trim().toLowerCase().email(),
+  mobile: z.string().trim().min(10).max(15),
   password: z.string().min(1),
 });
 
@@ -10,6 +10,6 @@ export const sessionUserSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
   role: z.string(),
-  email: z.string(),
-  phone: z.string().nullable(),
+  phone: z.string(),
+  email: z.string().nullable().optional(),
 });

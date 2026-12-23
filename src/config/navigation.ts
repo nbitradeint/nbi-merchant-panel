@@ -1,15 +1,13 @@
-import { Store, UserCheck, Users, Layers, type LucideIcon } from "lucide-react";
+import { ClipboardList, FolderTree, Package, PackagePlus,LucideIcon } from "lucide-react";
 
 export type NavItem = { label: string; href: string; icon: LucideIcon };
 
 export const navItems: NavItem[] = [
    // { label: "Dashboard", href: "/dashboard", icon: Users },
-  { label: "Admin Users", href: "/admin-users", icon: Users },
-  { label: "Merchant Info", href: "/merchants", icon: Store },
-  { label: "Requested Merchants Info", href: "/merchants/requests", icon: UserCheck },
-  { label: "Add Merchant", href: "/add-merchant", icon: UserCheck },
-  { label: "All Products", href: "/all-products", icon: UserCheck },
-  { label: "Types Management", href: "/types-management", icon: Layers },
+  { label: "All Products", href: "/all-products", icon: Package },
+  { label: "Add Product", href: "/add-products", icon: PackagePlus },
+  { label: "Category & Subcategory", href: "/add-cat-subcat", icon: FolderTree },
+  { label: "Order Management", href: "/order-management", icon: ClipboardList },
 ];
 
 export const isActive = (pathname: string, href: string) => {

@@ -1,19 +1,19 @@
-"use client";
-
-import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { getCurrentUser } from "@/features/auth/session";
 import { MerchantCatalogManager } from "@/features/merchants/components/merchant-catalog-manager";
 
-function Content() {
-  const params = useSearchParams();
-  const merchantId = params.get("merchantId") ?? "";
-  return <MerchantCatalogManager merchantId={merchantId} />;
-}
+export default async function AddCategorySubCategoryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ merchantId?: string }>;
+}) {
+  const user = await getCurrentUser();
 
-export default function AddCategorySubCategoryPage() {
+  const isMerchant = user?.role === "merchant";
+  const merchantId = isMerchant
+    ? ((user as { merchant_id?: string }).merchant_id ?? "")
+    : ((await searchParams).merchantId ?? "");
+
   return (
-    <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-hover" />}>
-      <Content />
-    </Suspense>
+    <MerchantCatalogManager merchantId={merchantId} />
   );
 }

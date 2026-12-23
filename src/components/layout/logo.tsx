@@ -12,26 +12,24 @@ export function Logo({
   const light = tone === "light";
   const content = (
     <span className="flex items-center gap-2.5">
-      <span
-        className={
-          light
-            ? "flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-base font-bold text-emerald-600 shadow-sm"
-            : "flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-base font-bold text-white shadow-sm"
-        }
-      >
+      <span className="relative flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[#1d4ed8] text-base font-bold text-white shadow-lg shadow-[#1d4ed8]/30">
         N
+        <span
+          aria-hidden="true"
+          className={`absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-[#16a34a] ring-2 ${
+            light ? "ring-[#090d16]" : "ring-surface"
+          }`}
+        />
       </span>
       {!collapsed && (
         <span
-          className={
-            light
-              ? "whitespace-nowrap text-lg font-semibold tracking-tight text-white"
-              : "whitespace-nowrap text-lg font-semibold tracking-tight text-ink"
-          }
+          className={`whitespace-nowrap text-lg font-semibold tracking-tight ${
+            light ? "text-white" : "text-ink"
+          }`}
         >
           NBI{" "}
-          <span className={light ? "font-normal text-white/80" : "font-normal text-muted"}>
-            Merchant Portal
+          <span className={light ? "font-normal text-slate-400" : "font-normal text-muted"}>
+            Merchant
           </span>
         </span>
       )}
@@ -42,11 +40,7 @@ export function Logo({
   return (
     <Link
       href={linkTo}
-      className={
-        light
-          ? "rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-          : "rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-600"
-      }
+      className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#16a34a]"
     >
       {content}
     </Link>

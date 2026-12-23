@@ -4,6 +4,7 @@ export type Role = (typeof ROLES)[number];
 
 export type SessionUser = {
   id: string;
+  merchant_id: string;
   name: string;
   role: string; 
   email: string;

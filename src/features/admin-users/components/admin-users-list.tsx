@@ -31,6 +31,9 @@ import { ViewDialog } from "./view-dialog";
 const dash = <span className="text-muted">-</span>;
 
 export function AdminUsersList() {
+
+
+  
   const dispatch = useAppDispatch();
   const {
     items: users,
@@ -61,6 +64,8 @@ export function AdminUsersList() {
     );
   }, [users, query]);
 
+
+  
   const serial = useMemo(() => new Map(filtered.map((u, i) => [u.id, i + 1])), [filtered]);
 
   const toggleActive = async (u: AdminUser, isActive: boolean) => {
