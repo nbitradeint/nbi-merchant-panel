@@ -14,8 +14,17 @@ type Props = {
 };
 
 type Shot = { canvas: HTMLCanvasElement; url: string };
+type Box = { x: number; y: number; w: number }; // in photo pixels
+type Drag = { mode: string; px: number; py: number; box: Box };
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
+
+const CORNERS = [
+  { mode: "nw", className: "left-0 top-0 cursor-nwse-resize border-l-4 border-t-4" },
+  { mode: "ne", className: "right-0 top-0 cursor-nesw-resize border-r-4 border-t-4" },
+  { mode: "sw", className: "bottom-0 left-0 cursor-nesw-resize border-b-4 border-l-4" },
+  { mode: "se", className: "bottom-0 right-0 cursor-nwse-resize border-b-4 border-r-4" },
+];
 
 export function CameraCapture({
   width, height, fileName, buttonLabel = "Take photo", disabled, onCapture,
@@ -25,10 +34,9 @@ export function CameraCapture({
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [shot, setShot] = useState<Shot | null>(null);
-  const [zoom, setZoom] = useState(1);
-  const [center, setCenter] = useState({ x: 0, y: 0 });
+  const [box, setBox] = useState<Box>({ x: 0, y: 0, w: 0 });
   const videoRef = useRef<HTMLVideoElement>(null);
-  const dragRef = useRef<{ x: number; y: number } | null>(null);
+  const dragRef = useRef<Drag | null>(null);
   const ratio = width / height;
 
   useEffect(() => {
@@ -65,18 +73,6 @@ export function CameraCapture({
     };
   }, [open, facing, shot]);
 
-  // Crop area, measured in photo pixels
-  const getCrop = (s: Shot, z: number, c: { x: number; y: number }) => {
-    const { width: W, height: H } = s.canvas;
-    const w = Math.min(W, H * ratio) / z;
-    const h = w / ratio;
-    const x = clamp(c.x, w / 2, W - w / 2) - w / 2;
-    const y = clamp(c.y, h / 2, H - h / 2) - h / 2;
-    return { x, y, w, h };
-  };
-
-  const crop = shot ? getCrop(shot, zoom, center) : null;
-
   const close = () => {
     setOpen(false);
     setShot(null);
@@ -89,17 +85,19 @@ export function CameraCapture({
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     canvas.getContext("2d")?.drawImage(video, 0, 0);
-    setZoom(1);
-    setCenter({ x: canvas.width / 2, y: canvas.height / 2 });
+
+    // Start with the largest box, centered
+    const w = Math.min(canvas.width, canvas.height * ratio);
+    setBox({ x: (canvas.width - w) / 2, y: (canvas.height - w / ratio) / 2, w });
     setShot({ canvas, url: canvas.toDataURL("image/jpeg", 0.95) });
   };
 
   const usePhoto = () => {
-    if (!shot || !crop) return;
+    if (!shot) return;
     const out = document.createElement("canvas");
     out.width = width;
     out.height = height;
-    out.getContext("2d")?.drawImage(shot.canvas, crop.x, crop.y, crop.w, crop.h, 0, 0, width, height);
+    out.getContext("2d")?.drawImage(shot.canvas, box.x, box.y, box.w, box.w / ratio, 0, 0, width, height);
     out.toBlob(
       (blob) => {
         if (!blob) return;
@@ -111,13 +109,43 @@ export function CameraCapture({
     );
   };
 
+  const startDrag = (e: PointerEvent<HTMLDivElement>) => {
+    const mode = (e.target as HTMLElement).dataset.mode;
+    if (!mode) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = { mode, px: e.clientX, py: e.clientY, box };
+  };
+
   const onDrag = (e: PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current || !crop) return;
-    const scale = crop.w / e.currentTarget.clientWidth;
-    const dx = (e.clientX - dragRef.current.x) * scale;
-    const dy = (e.clientY - dragRef.current.y) * scale;
-    dragRef.current = { x: e.clientX, y: e.clientY };
-    setCenter({ x: crop.x + crop.w / 2 - dx, y: crop.y + crop.h / 2 - dy });
+    const drag = dragRef.current;
+    if (!drag || !shot) return;
+    const { width: W, height: H } = shot.canvas;
+    const scale = W / e.currentTarget.clientWidth;
+    const dx = (e.clientX - drag.px) * scale;
+    const dy = (e.clientY - drag.py) * scale;
+    const s = drag.box;
+
+    if (drag.mode === "move") {
+      setBox({ w: s.w, x: clamp(s.x + dx, 0, W - s.w), y: clamp(s.y + dy, 0, H - s.w / ratio) });
+      return;
+    }
+
+    // Resize from a corner; the opposite corner stays fixed
+    const dirX = drag.mode.includes("e") ? 1 : -1;
+    const dirY = drag.mode.includes("s") ? 1 : -1;
+    const ax = dirX > 0 ? s.x : s.x + s.w;
+    const ay = dirY > 0 ? s.y : s.y + s.w / ratio;
+    const gx = dx * dirX;
+    const gy = dy * dirY * ratio;
+    const grow = Math.abs(gx) > Math.abs(gy) ? gx : gy;
+    const maxW = Math.min(dirX > 0 ? W - ax : ax, (dirY > 0 ? H - ay : ay) * ratio);
+    const minW = Math.min(W, H * ratio) / 4;
+    const w = clamp(s.w + grow, Math.min(minW, maxW), maxW);
+    setBox({ w, x: dirX > 0 ? ax : ax - w, y: dirY > 0 ? ay : ay - w / ratio });
+  };
+
+  const endDrag = () => {
+    dragRef.current = null;
   };
 
   return (
@@ -130,64 +158,51 @@ export function CameraCapture({
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <div className="w-full max-w-md space-y-3 rounded-xl bg-surface p-4">
             <div className="flex items-center justify-between text-sm font-semibold text-ink">
-              <span>{shot ? "Drag to move, use slider to zoom" : `${width} × ${height} px`}</span>
+              <span>{shot ? "Crop your photo" : `${width} × ${height} px`}</span>
               <button type="button" aria-label="Close camera" onClick={close} className="cursor-pointer p-1">
                 <X size={18} />
               </button>
             </div>
 
-            <div
-              className="relative mx-auto overflow-hidden rounded-lg bg-black"
-              style={{ aspectRatio: `${width} / ${height}`, width: `min(100%, ${55 * ratio}vh)` }}
-            >
-              {shot && crop ? (
+            {shot ? (
+              <div
+                className="relative mx-auto w-fit touch-none select-none overflow-hidden"
+                onPointerDown={startDrag}
+                onPointerMove={onDrag}
+                onPointerUp={endDrag}
+                onPointerCancel={endDrag}
+              >
+                <img
+                  src={shot.url}
+                  alt="Photo to crop"
+                  draggable={false}
+                  className="block max-h-[55vh] max-w-full"
+                />
                 <div
-                  className="absolute inset-0 cursor-move touch-none select-none"
-                  onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    dragRef.current = { x: e.clientX, y: e.clientY };
+                  data-mode="move"
+                  className="absolute cursor-move border border-white"
+                  style={{
+                    left: `${(box.x / shot.canvas.width) * 100}%`,
+                    top: `${(box.y / shot.canvas.height) * 100}%`,
+                    width: `${(box.w / shot.canvas.width) * 100}%`,
+                    height: `${(box.w / ratio / shot.canvas.height) * 100}%`,
+                    boxShadow: "0 0 0 9999px rgba(0,0,0,0.55)",
                   }}
-                  onPointerMove={onDrag}
-                  onPointerUp={() => (dragRef.current = null)}
-                  onPointerCancel={() => (dragRef.current = null)}
                 >
-                  <img
-                    src={shot.url}
-                    alt="Crop preview"
-                    draggable={false}
-                    className="absolute max-w-none"
-                    style={{
-                      width: `${(shot.canvas.width / crop.w) * 100}%`,
-                      left: `${(-crop.x / crop.w) * 100}%`,
-                      top: `${(-crop.y / crop.h) * 100}%`,
-                    }}
-                  />
+                  {CORNERS.map((c) => (
+                    <span key={c.mode} data-mode={c.mode} className={`absolute size-7 border-white ${c.className}`} />
+                  ))}
                 </div>
-              ) : (
-                <video
-                  ref={videoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  onLoadedMetadata={() => setReady(true)}
-                  className="size-full object-cover"
-                />
-              )}
-            </div>
-
-            {shot && (
-              <label className="flex items-center gap-2 text-xs text-muted">
-                Zoom
-                <input
-                  type="range"
-                  min={1}
-                  max={3}
-                  step={0.05}
-                  value={zoom}
-                  onChange={(e) => setZoom(Number(e.target.value))}
-                  className="w-full accent-[#16a34a]"
-                />
-              </label>
+              </div>
+            ) : (
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                onLoadedMetadata={() => setReady(true)}
+                className="mx-auto max-h-[55vh] w-full rounded-lg bg-black object-contain"
+              />
             )}
 
             {error && <p className="text-xs text-red-600">{error}</p>}
