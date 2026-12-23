@@ -511,36 +511,8 @@ export function ProductForm({
                   )}
                 />
               </div>
-{/* 
               <div className="grid grid-cols-1 gap-4 border-t border-line pt-4 sm:grid-cols-2">
-                <SingleFileUpload
-                  label="Web Image (web_img)"
-                  required={!isEdit}
-                  value={webImgFile}
-                  error={webImgError}
-                  onChange={(file) => {
-                    setWebImgFile(file);
-                    setWebImgError(undefined);
-                  }}
-                  currentUrl={getProductImageUrl(initialProduct?.web_img)}
-                  disabled={isSubmitting}
-                  hint=""
-                />
-                <SingleFileUpload
-                  label="App Image (app_img)"
-                  required={!isEdit}
-                  value={appImgFile}
-                  error={appImgError}
-                  onChange={(file) => {
-                    setAppImgFile(file);
-                    setAppImgError(undefined);
-                  }}
-                  currentUrl={getProductImageUrl(initialProduct?.app_img)}
-                  disabled={isSubmitting}
-                  hint=""
-                />
-              </div> */}
-              <div className="space-y-2">
+                  <div className="flex flex-col justify-between gap-2">
                     <SingleFileUpload
                       label="Web Image (web_img)"
                       required={!isEdit}
@@ -560,7 +532,7 @@ export function ProductForm({
                     />
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="flex flex-col justify-between gap-2">
                     <SingleFileUpload
                       label="App Image (app_img)"
                       required={!isEdit}
@@ -579,6 +551,7 @@ export function ProductForm({
                       onCapture={(file) => { setAppImgFile(file); setAppImgError(undefined); }}
                     />
                   </div>
+               </div>
             </section>
 
             {/* RIGHT CARD */}
@@ -627,15 +600,27 @@ export function ProductForm({
               </div>
 
               <div className="space-y-3 border-t border-line pt-4">
-                {remainingSlots > 0 && (
-                  <MultiFileUpload
-                    label={`Detail Images (details_img · Up to ${remainingSlots} more)`}
-                    value={detailsImgFiles}
-                    onChange={(files) => setDetailsImgFiles(files.slice(0, remainingSlots))}
-                    disabled={isSubmitting}
-                    max={remainingSlots}
-                  />
-                )}
+               {remainingSlots > 0 && (
+                    <div className="flex flex-col gap-2">
+                      <MultiFileUpload
+                        label={`Detail Images (details_img · Up to ${remainingSlots} more)`}
+                        value={detailsImgFiles}
+                        onChange={(files) => setDetailsImgFiles(files.slice(0, remainingSlots))}
+                        disabled={isSubmitting}
+                        max={remainingSlots}
+                      />
+                      <CameraCapture
+                        width={1080}
+                        height={1080}
+                        fileName="detail"
+                        buttonLabel="Take detail photo"
+                        disabled={isSubmitting || detailsImgFiles.length >= remainingSlots}
+                        onCapture={(file) =>
+                          setDetailsImgFiles((prev) => [...prev, file].slice(0, remainingSlots))
+                        }
+                      />
+                    </div>
+                  )}
 
                 {existingDetailsImgs.length > 0 && (
                   <div className="rounded-xl border border-line bg-canvas p-3">
