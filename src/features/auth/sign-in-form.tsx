@@ -40,7 +40,7 @@ export function SignInForm() {
             id="mobile"
             name="mobile"
             type="tel"
-            defaultValue="01859168695"
+            // defaultValue="01859168695"
             inputMode="numeric"
             autoComplete="tel"
             maxLength={11}
@@ -64,7 +64,7 @@ export function SignInForm() {
           <Input
             id="password"
             name="password"
-            defaultValue="FaCGvu37Br@e"
+            // defaultValue="FaCGvu37Br@e"
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             placeholder="Enter your password"

@@ -1,6 +1,5 @@
 "use client";
-
-import { Eye } from "lucide-react";
+import { Eye, Phone } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
@@ -56,6 +55,13 @@ function statusStyle(status: string) {
   if (/cancel|reject|return/.test(s)) return "bg-red-500/10 text-red-600";
   if (/pending/.test(s)) return "bg-amber-500/10 text-amber-600";
   return "bg-[#1d4ed8]/10 text-[#1d4ed8]";
+}
+
+function accent(status: string) {
+  if (status === "DELIVERED") return "from-emerald-400 to-teal-500";
+  if (status === "PENDING") return "from-amber-400 to-orange-500";
+  if (/CANCEL|RETURN/.test(status)) return "from-rose-400 to-red-500";
+  return "from-blue-500 to-violet-500";
 }
 
 const formatDate = (value: string) =>
@@ -188,6 +194,29 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
     </span>
   );
 
+  // Same buttons for the table and the mobile cards
+  const actions = (o: Order) => (
+    <div className="flex items-center gap-2">
+      {NEXT_STATUS[o.status] && (
+        <button
+          type="button"
+          onClick={() => void updateStatus(o.id, NEXT_STATUS[o.status][0], "")}
+          disabled={loading}
+          className="cursor-pointer rounded-xl bg-[#1d4ed8] px-3 py-1.5 text-xs font-semibold capitalize text-white active:scale-95 disabled:opacity-50 max-md:h-11 max-md:flex-1 max-md:text-sm"
+        >
+          Mark {label(NEXT_STATUS[o.status][0])}
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => setSelectedId(o.id)}
+        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-hover px-3 py-1.5 text-xs font-semibold text-ink active:scale-95 max-md:h-11 max-md:flex-1 max-md:text-sm"
+      >
+        <Eye size={14} /> View
+      </button>
+    </div>
+  );
+
   return (
     <>
       <PageHeader
@@ -205,7 +234,7 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
         }
       />
 
-      <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-line bg-surface p-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="mb-3 flex flex-col gap-3 md:mb-4 md:rounded-2xl md:border md:border-line md:bg-surface md:p-3 lg:flex-row lg:items-center lg:justify-between">
         <SearchInput
           value={search}
           onChange={(value) => {
@@ -215,7 +244,7 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
           placeholder="Search order, customer, phone..."
           ariaLabel="Search orders"
         />
-        <div className="flex gap-1 overflow-x-auto rounded-xl bg-hover p-1">
+        <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] md:gap-1 md:rounded-xl md:bg-hover md:p-1">
           {tabs.map((tab) => (
             <button
               key={tab}
@@ -226,8 +255,8 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
                 setPage(1);
               }}
               className={cn(
-                "cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium capitalize transition-colors",
-                status === tab ? "bg-[#1d4ed8] text-white" : "text-muted hover:text-ink"
+                "shrink-0 cursor-pointer whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium capitalize transition-colors md:rounded-lg md:px-3 md:py-1.5",
+                status === tab ? "bg-[#1d4ed8] text-white" : "text-muted hover:text-ink max-md:border max-md:border-line max-md:bg-surface"
               )}
             >
               {tab.replace(/_/g, " ").toLowerCase()}
@@ -236,25 +265,27 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
         </div>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-3 text-sm">
-        {(
-          [
-            ["From", from, (v: string) => setRange(v, to)],
-            ["To", to, (v: string) => setRange(from, v)],
-          ] as const
-        ).map(([name, value, onChange]) => (
-          <label key={name} className="space-y-1 text-muted">
-            <span className="block">{name}</span>
-            <input
-              type="date"
-              value={value}
-              min={name === "To" ? from : undefined}
-              max={name === "From" ? to : undefined}
-              onChange={(e) => onChange(e.target.value)}
-              className="rounded-xl border border-line bg-surface px-3 py-2 text-ink"
-            />
-          </label>
-        ))}
+      <div className="mb-4 grid grid-cols-3 items-end gap-2 rounded-2xl border border-line bg-surface p-3 text-sm md:flex md:flex-wrap md:gap-3">
+        <div className="col-span-3 grid grid-cols-2 gap-2 md:flex md:gap-3">
+          {(
+            [
+              ["From", from, (v: string) => setRange(v, to)],
+              ["To", to, (v: string) => setRange(from, v)],
+            ] as const
+          ).map(([name, value, onChange]) => (
+            <label key={name} className="min-w-0 space-y-1 text-muted">
+              <span className="block">{name}</span>
+              <input
+                type="date"
+                value={value}
+                min={name === "To" ? from : undefined}
+                max={name === "From" ? to : undefined}
+                onChange={(e) => onChange(e.target.value)}
+                className="w-full min-w-0 rounded-xl border border-line bg-surface px-3 py-2 text-ink"
+              />
+            </label>
+          ))}
+        </div>
         {(
           [
             ["Today", daysAgo(0), daysAgo(0)],
@@ -277,11 +308,11 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+      <div className="md:overflow-hidden md:rounded-2xl md:border md:border-line md:bg-surface md:shadow-sm">
         {loading && orders.length === 0 ? (
-          <div className="space-y-3 p-6">
+          <div className="space-y-3 md:p-6">
             {[0, 1, 2, 3].map((n) => (
-              <div key={n} className="h-12 animate-pulse rounded-lg bg-hover" />
+              <div key={n} className="h-32 animate-pulse rounded-2xl bg-hover md:h-12 md:rounded-lg" />
             ))}
           </div>
         ) : error ? (
@@ -289,59 +320,100 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
         ) : rows.length === 0 ? (
           <p className="px-6 py-14 text-center text-sm text-muted">No orders found.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-line bg-hover text-muted">
-                <tr>
-                  {["Order", "Customer", "Items", "Total", "Status", "Date", "Action"].map((h) => (
-                    <th key={h} className="px-4 py-3 text-left font-medium">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {rows.map((o) => (
-                  <tr key={o.id} className="group transition-colors duration-200 hover:bg-[#1d4ed8]/5">
-                    <td className="whitespace-nowrap px-4 py-3 font-mono font-medium text-ink transition-shadow duration-300 group-hover:shadow-[inset_4px_0_0_#1d4ed8]">
-                      {o.number}
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="whitespace-nowrap font-medium text-ink">{o.customer}</p>
-                      <p className="text-xs text-muted">{o.phone}</p>
-                    </td>
-                    <td className="px-4 py-3 tabular-nums text-ink">{o.items}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-base font-semibold tabular-nums text-ink">
-                      ৳{o.total}
-                    </td>
-                    <td className="px-4 py-3">{badge(o)}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-muted">{formatDate(o.date)}</td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        {NEXT_STATUS[o.status] && (
-                          <button
-                            type="button"
-                            onClick={() => void updateStatus(o.id, NEXT_STATUS[o.status][0], "")}
-                            disabled={loading}
-                            className="cursor-pointer rounded-xl bg-[#1d4ed8] px-3 py-1.5 text-xs font-semibold capitalize text-white disabled:opacity-50"
-                          >
-                            Mark {label(NEXT_STATUS[o.status][0])}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setSelectedId(o.id)}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-hover px-3 py-1.5 text-xs font-semibold text-ink"
-                        >
-                          <Eye size={14} /> View
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+          <>
+            {/* Mobile: live summary of the current filter */}
+            <div className="relative mb-3 overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-blue-700 p-5 text-white shadow-lg md:hidden">
+              <div aria-hidden className="absolute -right-10 -top-10 size-40 rounded-full bg-cyan-400/25 blur-2xl" />
+              <p className="text-xs capitalize text-white/70">
+                {status === "all" ? "All orders" : `${status.replace(/_/g, " ").toLowerCase()} orders`}
+              </p>
+              <p className="mt-1 text-4xl font-bold tabular-nums">{total}</p>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                {[
+                  ["Value on this page", `৳${rows.reduce((sum, o) => sum + o.total, 0).toLocaleString("en-IN")}`],
+                  ["Need action here", rows.filter((o) => NEXT_STATUS[o.status]).length],
+                ].map(([name, value]) => (
+                  <div key={name} className="rounded-2xl bg-white/10 p-3 backdrop-blur">
+                    <p className="text-[11px] text-white/70">{name}</p>
+                    <p className="text-lg font-semibold tabular-nums">{value}</p>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+            </div>
+
+            {/* Mobile: app-style cards */}
+            <ul className="space-y-3 md:hidden">
+              {rows.map((o) => (
+                <li key={o.id} className="relative space-y-3 overflow-hidden rounded-3xl border border-line bg-surface p-4 pt-5 shadow-sm transition-transform active:scale-[0.99]">
+                  <span aria-hidden className={cn("absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r", accent(o.status))} />
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="min-w-0 truncate font-mono text-sm font-semibold text-ink">{o.number}</p>
+                    {badge(o)}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span aria-hidden className={cn("flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-lg font-bold uppercase text-white", accent(o.status))}>
+                      {o.customer.charAt(0)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-ink">{o.customer}</p>
+                      <p className="text-xs text-muted">{o.phone}</p>
+                    </div>
+                    {o.phone && (
+                      <a
+                        href={`tel:${o.phone}`}
+                        aria-label={`Call ${o.customer}`}
+                        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#16a34a]/10 text-[#16a34a] active:scale-90"
+                      >
+                        <Phone size={18} />
+                      </a>
+                    )}
+                  </div>
+                  <div className="flex items-end justify-between border-t border-line pt-3">
+                    <p className="text-xs text-muted">
+                      {o.items} {o.items === 1 ? "item" : "items"} · {formatDate(o.date)}
+                    </p>
+                    <p className="text-lg font-bold tabular-nums text-ink">৳{o.total}</p>
+                  </div>
+                  {actions(o)}
+                </li>
+              ))}
+            </ul>
+
+            {/* Desktop: table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-sm">
+                <thead className="border-b border-line bg-hover text-muted">
+                  <tr>
+                    {["Order", "Customer", "Items", "Total", "Status", "Date", "Action"].map((h) => (
+                      <th key={h} className="px-4 py-3 text-left font-medium">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rows.map((o) => (
+                    <tr key={o.id} className="group transition-colors duration-200 hover:bg-[#1d4ed8]/5">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono font-medium text-ink transition-shadow duration-300 group-hover:shadow-[inset_4px_0_0_#1d4ed8]">
+                        {o.number}
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="whitespace-nowrap font-medium text-ink">{o.customer}</p>
+                        <p className="text-xs text-muted">{o.phone}</p>
+                      </td>
+                      <td className="px-4 py-3 tabular-nums text-ink">{o.items}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-base font-semibold tabular-nums text-ink">
+                        ৳{o.total}
+                      </td>
+                      <td className="px-4 py-3">{badge(o)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-muted">{formatDate(o.date)}</td>
+                      <td className="whitespace-nowrap px-4 py-3">{actions(o)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
         <Pagination
           page={page}
@@ -370,7 +442,7 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
               required
               value={courier}
               onChange={(e) => setCourier(e.target.value)}
-              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-ink"
+              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-base text-ink md:text-sm"
             />
           </label>
           <label className="block space-y-1 text-sm text-muted">
@@ -378,13 +450,13 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
             <input
               value={trackingNo}
               onChange={(e) => setTrackingNo(e.target.value)}
-              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-ink"
+              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-base text-ink md:text-sm"
             />
           </label>
           <button
             type="submit"
             disabled={shipping || !courier.trim()}
-            className="w-full cursor-pointer rounded-xl bg-[#1d4ed8] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            className="w-full cursor-pointer rounded-xl bg-[#1d4ed8] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50 max-md:h-12"
           >
             {shipping ? "Saving..." : "Mark shipped"}
           </button>

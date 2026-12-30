@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart, Package } from "lucide-react";
+import { Heart, Package, Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
@@ -27,17 +27,8 @@ import { ProductsTable } from "./products-table";
 export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
   const dispatch = useAppDispatch();
 
-  const {
-    items: products,
-    page,
-    limit,
-    total,
-    totalPages,
-    search,
-    lastQueryKey,
-    loading,
-    error,
-  } = useAppSelector((state) => state.products);
+  const { items: products, page, limit, total, totalPages, search, lastQueryKey, loading, error } =
+    useAppSelector((state) => state.products);
   const allMerchants = useAppSelector((state) => state.merchants.allMerchants);
   const {
     types: allTypes,
@@ -64,6 +55,13 @@ export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
     { id: "low", label: "Low stock", count: products.filter(isLow).length },
     { id: "out", label: "Out of stock", count: products.filter(isOut).length },
   ] as const;
+
+  const emptyMessage =
+    stockFilter !== "all"
+      ? "No products with this stock status on this page."
+      : search
+        ? "No products match your search."
+        : "No products found.";
 
   const renderStock = (p: IProduct) => (
     <span
@@ -110,25 +108,19 @@ export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
 
       const typeObj = allTypes.find((t) => t.id === p.type_id);
       if (typeObj && !typeObj.isActive) {
-        toast.error(
-          `Cannot activate "${p.product_title}" because Product Type "${typeObj.name}" is inactive.`
-        );
+        toast.error(`Cannot activate "${p.product_title}" because Product Type "${typeObj.name}" is inactive.`);
         return;
       }
 
       const catObj = allCategories.find((c) => c.id === p.product_category);
       if (catObj && !catObj.isActive) {
-        toast.error(
-          `Cannot activate "${p.product_title}" because Category "${catObj.name}" is inactive.`
-        );
+        toast.error(`Cannot activate "${p.product_title}" because Category "${catObj.name}" is inactive.`);
         return;
       }
 
       const subObj = allSubCategories.find((s) => s.id === p.product_subcategory);
       if (subObj && !subObj.isActive) {
-        toast.error(
-          `Cannot activate "${p.product_title}" because Sub-Category "${subObj.name}" is inactive.`
-        );
+        toast.error(`Cannot activate "${p.product_title}" because Sub-Category "${subObj.name}" is inactive.`);
         return;
       }
     }
@@ -193,30 +185,45 @@ export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
         aria-label={isFav ? "Remove from Favorite by NBI" : "Add to Favorite by NBI"}
         aria-pressed={isFav}
         className={cn(
-          "inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border transition-all disabled:cursor-not-allowed disabled:opacity-50",
+          "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-all active:scale-90 disabled:cursor-not-allowed disabled:opacity-50 max-md:size-10 max-md:rounded-full",
           isFav
             ? "border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100"
             : "border-line bg-surface text-muted hover:border-rose-200 hover:bg-rose-50/60 hover:text-rose-500"
         )}
       >
-        <Heart
-          size={15}
-          className={cn("transition-transform", isFav && "scale-105 fill-rose-500 text-rose-500")}
-        />
+        <Heart size={15} className={cn("transition-transform", isFav && "scale-105 fill-rose-500 text-rose-500")} />
       </button>
     );
   };
+
+  const renderStatus = (p: IProduct) => (
+    <StatusToggle
+      checked={p.is_active ?? true}
+      itemName={p.product_title}
+      showLabel
+      onToggle={(is_active) => handleToggleProductActive(p, is_active)}
+    />
+  );
 
   const productIdentity = (p: IProduct) => (
     <div className="flex min-w-0 items-center gap-3">
       <Thumb src={getProductImageUrl(p.web_img)} name={p.product_title} />
       <div className="min-w-0">
         <p className="truncate font-medium text-ink">{p.product_title}</p>
-        <p className="truncate font-mono text-xs text-muted">
-          {p.barcode || p.product_slug || "-"}
-        </p>
+        <p className="truncate font-mono text-xs text-muted">{p.barcode || p.product_slug || "-"}</p>
       </div>
     </div>
+  );
+
+  const pagination = (
+    <Pagination
+      page={page}
+      totalPages={totalPages}
+      total={total}
+      limit={limit}
+      disabled={loading}
+      onChange={(nextPage) => dispatch(setProductPage(nextPage))}
+    />
   );
 
   return (
@@ -236,7 +243,7 @@ export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
         }
       />
 
-      <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-line bg-surface p-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="mb-3 flex flex-col gap-3 md:mb-4 md:rounded-2xl md:border md:border-line md:bg-surface md:p-3 lg:flex-row lg:items-center lg:justify-between">
         <SearchInput
           value={search}
           onChange={(val) => dispatch(setProductSearch(val))}
@@ -246,7 +253,7 @@ export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
         <div
           role="group"
           aria-label="Filter this page by stock"
-          className="flex gap-1 overflow-x-auto rounded-xl bg-hover p-1"
+          className="flex gap-2 overflow-x-auto [scrollbar-width:none] md:gap-1 md:rounded-xl md:bg-hover md:p-1"
         >
           {stockTabs.map((tab) => (
             <button
@@ -255,10 +262,10 @@ export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
               aria-pressed={stockFilter === tab.id}
               onClick={() => setStockFilter(tab.id)}
               className={cn(
-                "flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-[#16a34a]",
+                "flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-[#16a34a] md:rounded-lg md:px-3 md:py-1.5",
                 stockFilter === tab.id
                   ? "bg-[#1d4ed8] text-white shadow-md shadow-[#1d4ed8]/30"
-                  : "text-muted hover:text-ink"
+                  : "text-muted hover:text-ink max-md:border max-md:border-line max-md:bg-surface"
               )}
             >
               {tab.label}
@@ -273,9 +280,9 @@ export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
       </p>
 
       {loading && products.length === 0 ? (
-        <div className="space-y-3 rounded-2xl border border-line bg-surface p-6">
+        <div className="space-y-3 md:rounded-2xl md:border md:border-line md:bg-surface md:p-6">
           {[0, 1, 2, 3].map((n) => (
-            <div key={n} className="h-12 animate-pulse rounded-lg bg-hover" />
+            <div key={n} className="h-28 animate-pulse rounded-2xl bg-hover md:h-12 md:rounded-lg" />
           ))}
         </div>
       ) : error ? (
@@ -287,38 +294,51 @@ export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
           </Button>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
-          <ProductsTable
-            rows={rows}
-            emptyMessage={
-              stockFilter !== "all"
-                ? "No products with this stock status on this page."
-                : search
-                  ? "No products match your search."
-                  : "No products found."
-            }
-            renderIdentity={productIdentity}
-            renderStock={renderStock}
-            renderStatus={(p) => (
-              <StatusToggle
-                checked={p.is_active ?? true}
-                itemName={p.product_title}
-                showLabel
-                onToggle={(is_active) => handleToggleProductActive(p, is_active)}
-              />
+        <>
+          {/* Mobile: app-style cards */}
+          <div className="md:hidden">
+            {rows.length === 0 ? (
+              <p className="py-14 text-center text-sm text-muted">{emptyMessage}</p>
+            ) : (
+              <ul className="space-y-3">
+                {rows.map((p) => (
+                  <li key={p._id} className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">{productIdentity(p)}</div>
+                      {renderFavoriteButton(p)}
+                    </div>
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      {renderStock(p)}
+                      {renderStatus(p)}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditing(p)}
+                      className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-hover text-sm font-semibold text-ink active:scale-[0.98]"
+                    >
+                      <Pencil size={15} /> Edit product
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
-            renderFavorite={renderFavoriteButton}
-            onEdit={setEditing}
-          />
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            total={total}
-            limit={limit}
-            disabled={loading}
-            onChange={(nextPage) => dispatch(setProductPage(nextPage))}
-          />
-        </div>
+            {pagination}
+          </div>
+
+          {/* Desktop: table */}
+          <div className="hidden overflow-hidden rounded-2xl border border-line bg-surface shadow-sm md:block">
+            <ProductsTable
+              rows={rows}
+              emptyMessage={emptyMessage}
+              renderIdentity={productIdentity}
+              renderStock={renderStock}
+              renderStatus={renderStatus}
+              renderFavorite={renderFavoriteButton}
+              onEdit={setEditing}
+            />
+            {pagination}
+          </div>
+        </>
       )}
 
       <ProductDialog product={editing} onClose={() => setEditing(null)} />

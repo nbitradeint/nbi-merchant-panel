@@ -2,7 +2,6 @@
 
 import { cookies } from "next/headers";
 import { ShoppingBag, ShoppingCart, ArrowUpRight, Package, LayoutGrid, PlusCircle, Home } from "lucide-react";
-import { HOME_AFTER_LOGIN } from "@/config/routes";
 import { SESSION_COOKIE } from "@/features/auth/constants";
 import { getCurrentUser } from "@/features/auth/session";
 
