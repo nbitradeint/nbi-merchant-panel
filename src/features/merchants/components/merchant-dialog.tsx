@@ -23,10 +23,6 @@ export function MerchantDialog({ open, merchant, onClose, onSuccess }: Props) {
     setIsSubmitting(true);
     setErrorMessage(null);
     try {
-      // const updated = await updateMerchant(merchant._id, payload);
-      // toast.success(`${updated.shop_name || payload.shop_name} updated successfully`);
-      // onSuccess({ ...merchant, ...payload, ...updated });
-      // onClose();
       const updated = await updateMerchant(merchant._id, payload);
       toast.success(`${updated.shop_name || payload.shop_name} updated successfully`);
       const {

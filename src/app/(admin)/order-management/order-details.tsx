@@ -1,10 +1,10 @@
 "use client";
 
-import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Thumb } from "@/components/ui/thumb";
-
+import { Printer, X } from "lucide-react";
+import { printInvoice } from "./print-invoice";
 // Allowed next steps. The backend must enforce the same rules.
 export const NEXT_STATUS: Record<string, string[]> = {
   PENDING: ["CONFIRMED", "CANCELLED"],
@@ -70,9 +70,23 @@ export function OrderDetails({
               {order.order_id?.order_number} · <span className="capitalize">{label(order.status)}</span>
             </p>
           </div>
-          <button type="button" autoFocus onClick={onClose} aria-label="Close" className="cursor-pointer rounded-full p-1.5 hover:bg-white/10">
+          {/* <button type="button" autoFocus onClick={onClose} aria-label="Close" className="cursor-pointer rounded-full p-1.5 hover:bg-white/10">
             <X size={18} />
-          </button>
+          </button> */}
+          <div className="flex items-center gap-2">
+  {order.status !== "CANCELLED" && (
+    <button
+      type="button"
+      onClick={() => printInvoice(order)}
+      className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-[#090d16] hover:bg-slate-200"
+    >
+      <Printer size={14} /> Print invoice
+    </button>
+  )}
+  <button type="button" autoFocus onClick={onClose} aria-label="Close" className="cursor-pointer rounded-full p-1.5 hover:bg-white/10">
+    <X size={18} />
+  </button>
+</div>
         </header>
 
         <div className="flex-1 space-y-5 overflow-y-auto p-5 text-sm">

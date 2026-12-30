@@ -4,6 +4,7 @@ import { Eye } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
+import { Modal } from "@/components/ui/modal";
 import { Pagination } from "@/components/ui/pagination";
 import { RefreshButton } from "@/components/ui/refresh-button";
 import { SearchInput } from "@/components/ui/search-input";
@@ -26,6 +27,8 @@ type Order = {
   date: string;
   raw: any;
 };
+
+type Shipping = { courier: string; tracking_no: string };
 
 const STATUSES = [
   "PENDING", "CONFIRMED", "PACKED", "SHIPPED",
@@ -73,6 +76,11 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
   const [to, setTo] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
+  const [shippingId, setShippingId] = useState<string | null>(null);
+  const [courier, setCourier] = useState("");
+  const [trackingNo, setTrackingNo] = useState("");
+  const [shipping, setShipping] = useState(false);
+
   // created_at is stored in Bangladesh time
   const daysAgo = (n: number) =>
     new Date(Date.now() + (6 - n * 24) * 3600_000).toISOString().slice(0, 10);
@@ -119,13 +127,27 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
     return () => controller.abort();
   }, [load]);
 
-  const updateStatus = async (id: string, next: string, note: string) => {
+  const updateStatus = async (id: string, next: string, note: string, shipment?: Shipping) => {
+    // ask for courier details before shipping
+    if (next === "SHIPPED" && !shipment) {
+      setSelectedId(null);
+      setCourier("");
+      setTrackingNo("");
+      setShippingId(id);
+      return false;
+    }
+
     try {
       const res = await fetch(`${API_URL}/${id}/status`, {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: next, note, cancel_reason: next === "CANCELLED" ? note : undefined }),
+        body: JSON.stringify({
+          status: next,
+          note,
+          cancel_reason: next === "CANCELLED" ? note : undefined,
+          ...shipment,
+        }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new Error(json?.message || "Failed to update status");
@@ -136,6 +158,18 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
       toast.error(err instanceof Error ? err.message : "Failed to update status");
       return false;
     }
+  };
+
+  const submitShipment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!shippingId || !courier.trim()) return;
+    setShipping(true);
+    const ok = await updateStatus(shippingId, "SHIPPED", "", {
+      courier: courier.trim(),
+      tracking_no: trackingNo.trim(),
+    });
+    setShipping(false);
+    if (ok) setShippingId(null);
   };
 
   const selected = orders.find((o) => o.id === selectedId);
@@ -327,6 +361,35 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
           onUpdate={updateStatus}
         />
       )}
+
+      <Modal open={Boolean(shippingId)} onClose={() => !shipping && setShippingId(null)} title="Ship order">
+        <form className="space-y-4" onSubmit={submitShipment}>
+          <label className="block space-y-1 text-sm text-muted">
+            <span>Courier name *</span>
+            <input
+              required
+              value={courier}
+              onChange={(e) => setCourier(e.target.value)}
+              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-ink"
+            />
+          </label>
+          <label className="block space-y-1 text-sm text-muted">
+            <span>Tracking number (optional)</span>
+            <input
+              value={trackingNo}
+              onChange={(e) => setTrackingNo(e.target.value)}
+              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-ink"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={shipping || !courier.trim()}
+            className="w-full cursor-pointer rounded-xl bg-[#1d4ed8] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {shipping ? "Saving..." : "Mark shipped"}
+          </button>
+        </form>
+      </Modal>
     </>
   );
 }

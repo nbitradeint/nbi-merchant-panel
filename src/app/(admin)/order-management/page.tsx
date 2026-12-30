@@ -7,6 +7,7 @@ export default async function OrderManagementPage({
    searchParams: Promise<{ merchantId?: string }>;
 }) {
    const user = await getCurrentUser();
+   console.log("Current user:", user); // Debugging line
   const isMerchant = user?.role === "merchant";
 
   const merchantId = isMerchant
