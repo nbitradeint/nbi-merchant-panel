@@ -286,11 +286,11 @@ export function MerchantCatalogManager({ merchantId }: { merchantId: string }) {
                 {!isTypeActive && typeObj ? " (Inactive)" : ""}
               </Badge>
             )}
-            <Link href="/merchants">
+            {/* <Link href="/merchants">
               <Button variant="secondary" size="sm">
                 <ArrowLeft size={14} /> Back to Merchants
               </Button>
-            </Link>
+            </Link> */}
           </div>
         }
       />
