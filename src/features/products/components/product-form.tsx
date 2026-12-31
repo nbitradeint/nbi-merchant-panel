@@ -20,9 +20,16 @@ import { cn } from "@/lib/cn";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { getProductImageUrl } from "../api";
 import { productFormSchema, type ProductFormValues } from "../schema";
-import type { IProduct, ProductSubmitPayload } from "../types";
 import { actionBar, formSkin, FormSteps } from "./product-form-ui";
 import { CameraCapture } from "./camera-capture";
+import {
+  getProductMerchantId,
+  getProductMerchantName,
+  getProductTypeId,
+  getProductTypeName,
+  type IProduct,
+  type ProductSubmitPayload,
+} from "../types";
 
 type ProductOptionDef = {
   code: string;
@@ -101,12 +108,17 @@ export function ProductForm({
     }
   }, [dispatch, merchants.length, allTypes.length, allCategories.length, allSubCategories.length]);
 
+  const isMerchantAndTypeLocked = Boolean(lockedMerchant) || isEdit;
+
   const lockedTypeId =
     typeof lockedMerchant?.type_id === "string"
       ? lockedMerchant.type_id
       : Array.isArray(lockedMerchant?.type_id)
       ? lockedMerchant.type_id[0] ?? ""
       : "";
+
+  const initialMerchantId = getProductMerchantId(initialProduct?.merchant_id);
+  const initialTypeId = getProductTypeId(initialProduct?.type_id);
 
   const {
     register,
@@ -119,8 +131,8 @@ export function ProductForm({
     resolver: zodResolver(productFormSchema),
     defaultValues: {
       product_title: initialProduct?.product_title ?? "",
-      merchant_id: lockedMerchant?._id ?? initialProduct?.merchant_id ?? "",
-      type_id: lockedTypeId || initialProduct?.type_id || "",
+      merchant_id: lockedMerchant?._id ?? initialMerchantId,
+      type_id: lockedTypeId || initialTypeId,
       product_category: initialProduct?.product_category ?? "",
       product_subcategory: initialProduct?.product_subcategory ?? "",
       product_description: initialProduct?.product_description ?? "",
@@ -183,19 +195,27 @@ export function ProductForm({
   const merchantCats = loadedCatalogMerchantId === activeMerchantId ? rawMerchantCats : [];
   const merchantSubs = loadedCatalogMerchantId === activeMerchantId ? rawMerchantSubs : [];
 
-  const activeMerchants = merchants.filter(
+ const activeMerchants = merchants.filter(
     (m) =>
       ((m.is_active ?? true) && !m.is_banned && !m.is_closed) ||
-      (isEdit && m._id === initialProduct?.merchant_id)
+      (isEdit && m._id === initialMerchantId)
   );
 
   const typesLoading = catalogLoading.types;
   const catLoading = catalogLoading.categories;
   const subCatLoading = catalogLoading["sub-categories"];
 
+  const lockedMerchantName =
+    lockedMerchant?.shop_name ??
+    getProductMerchantName(initialProduct?.merchant_id) ??
+    merchants.find((m) => m._id === initialMerchantId)?.shop_name ??
+    (initialMerchantId || "Not assigned");
+
+  const resolvedLockedTypeId = lockedTypeId || initialTypeId;
   const lockedTypeName =
-    allTypes.find((t) => t.id === lockedTypeId)?.name ??
-    (typesLoading ? "Loading..." : lockedTypeId || "Not assigned");
+    getProductTypeName(initialProduct?.type_id) ??
+    allTypes.find((t) => t.id === resolvedLockedTypeId)?.name ??
+    (typesLoading ? "Loading..." : resolvedLockedTypeId || "Not assigned");
 
   const activeAllowedCatIds = new Set(
     merchantCats.filter((c) => c.is_active !== false).map((c) => c.category_id)
@@ -205,9 +225,9 @@ export function ProductForm({
   );
 
   const availableTypes = allTypes.filter((t) => {
-    const matchesMerchantType = !lockedTypeId || t.id === lockedTypeId;
+    const matchesMerchantType = !resolvedLockedTypeId || t.id === resolvedLockedTypeId;
     if (!matchesMerchantType) return false;
-    return t.isActive || (isEdit && t.id === initialProduct?.type_id);
+    return t.isActive || (isEdit && t.id === initialTypeId);
   });
 
   const isSelectedTypeActive = Boolean(
@@ -413,7 +433,7 @@ export function ProductForm({
               </h3>
 
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-1">
+             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className={lockedMerchant ? "sm:col-span-2" : undefined}>
                   <Input
                     id="product_title"
@@ -424,10 +444,60 @@ export function ProductForm({
                   />
                 </div>
 
+                {!lockedMerchant &&
+                  (isEdit ? (
+                    <Input
+                      id="locked_merchant_name"
+                      label="Merchant *"
+                      value={lockedMerchantName}
+                      readOnly
+                      className="bg-canvas font-medium text-ink"
+                      error={errors.merchant_id?.message}
+                    />
+                  ) : (
+                    <Controller
+                      control={control}
+                      name="merchant_id"
+                      render={({ field }) => (
+                        <Select
+                          id="merchant_id"
+                          label="Merchant *"
+                          error={errors.merchant_id?.message}
+                          value={field.value}
+                          onChange={(e) => {
+                            const nextMerchantId = e.target.value;
+                            field.onChange(nextMerchantId);
+                            const chosen = activeMerchants.find((m) => m._id === nextMerchantId);
+                            const chosenTypeId =
+                              typeof chosen?.type_id === "string"
+                                ? chosen.type_id
+                                : Array.isArray(chosen?.type_id)
+                                ? chosen.type_id[0] ?? ""
+                                : "";
+                            setValue("type_id", chosenTypeId);
+                            setValue("product_category", "");
+                            setValue("product_subcategory", "");
+                            setCatSearch("");
+                            setSubCatSearch("");
+                          }}
+                        >
+                          <option value="">Select merchant...</option>
+                          {activeMerchants.map((m) => {
+                            const mActive = (m.is_active ?? true) && !m.is_banned && !m.is_closed;
+                            return (
+                              <option key={m._id} value={m._id} disabled={!mActive}>
+                                {m.shop_name}{!mActive ? " (Inactive)" : ""}
+                              </option>
+                            );
+                          })}
+                        </Select>
+                      )}
+                    />
+                  ))}
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                {lockedMerchant ? (
+                {isMerchantAndTypeLocked ? (
                   <Input
                     id="locked_type_name"
                     label="Product Type *"

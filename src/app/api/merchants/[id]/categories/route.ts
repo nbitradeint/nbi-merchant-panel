@@ -63,3 +63,32 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
 
   return NextResponse.json({ ok: true }, { status: 201 });
 }
+export async function PATCH(req: NextRequest) {
+  const session = await requireSession();
+  if (isResponse(session)) return session;
+
+  const body = (await req.json().catch(() => null)) as {
+    id?: string;
+    is_active?: boolean;
+  } | null;
+
+  if (!body?.id || typeof body.is_active !== "boolean") {
+    return NextResponse.json(
+      { message: "Missing record id or is_active boolean." },
+      { status: 400 }
+    );
+  }
+
+  const res = await apiFetch(ENDPOINTS.MERCHANT_CATALOG.CATEGORY_STATUS(body.id), {
+    method: "PATCH",
+    body: { is_active: body.is_active },
+    token: session.token,
+  });
+
+  return res.ok
+    ? NextResponse.json(res.body)
+    : NextResponse.json(
+        { message: res.message ?? "Failed to update category status" },
+        { status: res.status || 502 }
+      );
+}

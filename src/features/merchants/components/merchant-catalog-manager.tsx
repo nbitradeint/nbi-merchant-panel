@@ -26,6 +26,8 @@ import {
   fetchMerchantSubsThunk,
   swapMerchantCategoryOrderThunk,
   swapMerchantSubCategoryOrderThunk,
+  toggleMerchantCategoryActiveThunk,
+  toggleMerchantSubCategoryActiveThunk,
 } from "../slice";
 
 export function MerchantCatalogManager({ merchantId }: { merchantId: string }) {
@@ -45,6 +47,8 @@ export function MerchantCatalogManager({ merchantId }: { merchantId: string }) {
     categories: allMasterCats,
     subCategories: allMasterSubs,
   } = useAppSelector((s) => s.typesManagement);
+
+  const [mobileTab, setMobileTab] = useState<"cats" | "subs">("cats");
 
   const [catSearch, setCatSearch] = useState("");
   const [subFilterCatId, setSubFilterCatId] = useState("");
@@ -121,7 +125,11 @@ export function MerchantCatalogManager({ merchantId }: { merchantId: string }) {
           imageUrl: masterSub?.imageUrl ?? null,
         };
       })
-      .sort((a, b) => a.resolvedCategoryName.localeCompare(b.resolvedCategoryName) || a.order - b.order);
+      .sort(
+        (a, b) =>
+          a.resolvedCategoryName.localeCompare(b.resolvedCategoryName) ||
+          a.order - b.order
+      );
   }, [rawMerchantSubs, allMasterSubs, allMasterCats, orderedCats]);
 
   const typeObj = allTypes.find((t) => t.id === merchantTypeId);
@@ -220,7 +228,12 @@ export function MerchantCatalogManager({ merchantId }: { merchantId: string }) {
     if (!canModify || !pickedCatId) return;
     setSavingCat(true);
     try {
-      await dispatch(assignMerchantCatThunk({ merchant_id: merchantId, category_ids: [pickedCatId] })).unwrap();
+      await dispatch(
+        assignMerchantCatThunk({
+          merchant_id: merchantId,
+          category_ids: [pickedCatId],
+        })
+      ).unwrap();
       setPickedCatId("");
       setAddCatOpen(false);
       toast.success("Category added to merchant");
@@ -275,7 +288,7 @@ export function MerchantCatalogManager({ merchantId }: { merchantId: string }) {
 
   return (
     <div className="space-y-4">
-      <PageHeader
+      {/* <PageHeader
         title={merchant ? `Catalog Setup — ${merchant.shop_name}` : "Merchant Categories & Sub-Categories"}
         description="Manage this merchant's assigned categories, sub-categories, and display order."
         action={
@@ -286,14 +299,14 @@ export function MerchantCatalogManager({ merchantId }: { merchantId: string }) {
                 {!isTypeActive && typeObj ? " (Inactive)" : ""}
               </Badge>
             )}
-            {/* <Link href="/merchants">
-              <Button variant="secondary" size="sm">
+            <Link href="/merchants">
+              <Button variant="secondary" size="sm" className="max-lg:rounded-full">
                 <ArrowLeft size={14} /> Back to Merchants
               </Button>
-            </Link> */}
+            </Link>
           </div>
         }
-      />
+      /> */}
 
       {!merchantLoading && merchant && !isMerchantOperational && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -310,79 +323,116 @@ export function MerchantCatalogManager({ merchantId }: { merchantId: string }) {
       )}
 
       {merchantLoading && allMerchants.length === 0 ? (
-        <div className="grid gap-5 lg:grid-cols-2">
-          <div className="h-[520px] animate-pulse rounded-2xl bg-hover" />
-          <div className="h-[520px] animate-pulse rounded-2xl bg-hover" />
+        <div className="grid gap-4 xl:grid-cols-2">
+          <div className="h-[520px] animate-pulse rounded-xl bg-hover" />
+          <div className="h-[520px] animate-pulse rounded-xl bg-hover" />
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-          {/* ================= CATEGORIES ================= */}
-          <section className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface">
-            <header className="flex flex-wrap items-center justify-between gap-3 p-4">
-              <div className="flex items-center gap-2">
-                <span className="flex size-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
-                  <Layers size={17} />
-                </span>
-                <h2 className="text-base font-semibold text-ink">Categories</h2>
-                <span className="rounded-full bg-hover px-2 py-0.5 text-xs font-medium text-muted">
-                  {orderedCats.length}
-                </span>
-                <RefreshButton
-                  size="sm"
-                  isRefreshing={catsLoading && orderedCats.length > 0}
-                  onRefresh={async () => {
-                    await dispatch(fetchMerchantCatsThunk(merchantId));
-                  }}
-                />
-              </div>
-              <Button
-                size="sm"
-                disabled={!canModify}
-                onClick={() => {
-                  setPickedCatId("");
-                  setAddCatOpen(true);
-                }}
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          {/* Mobile-only tabs */}
+          <div className="sticky top-0 z-20 grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1 shadow-sm lg:hidden">
+            {(
+              [
+                ["cats", "Categories"],
+                ["subs", "Sub-Categories"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={mobileTab === key}
+                onClick={() => setMobileTab(key)}
+                className={cn(
+                  "h-10 cursor-pointer rounded-full text-sm font-semibold",
+                  mobileTab === key ? "bg-emerald-600 text-white" : "text-muted"
+                )}
               >
-                <Plus size={14} /> Add category
-              </Button>
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* ================= COLUMN 1: CATEGORIES CARD ================= */}
+          <section
+            className={cn(
+              "flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface max-lg:rounded-3xl",
+              mobileTab !== "cats" && "max-lg:hidden"
+            )}
+          >
+            <header className="flex flex-wrap items-start justify-between gap-2 px-4 pt-4">
+              <div className="space-y-1">
+                <h2 className="text-sm font-semibold text-ink max-lg:text-lg">Categories</h2>
+                <div className="flex items-center gap-2">
+                  <p className="text-xs text-muted">
+                    {orderedCats.length} {orderedCats.length === 1 ? "item" : "items"}
+                  </p>
+                  <RefreshButton
+                    size="sm"
+                    isRefreshing={catsLoading && orderedCats.length > 0}
+                    onRefresh={async () => {
+                      await dispatch(fetchMerchantCatsThunk(merchantId));
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  className="max-lg:h-10 max-lg:rounded-full"
+                  disabled={!canModify}
+                  onClick={() => {
+                    setPickedCatId("");
+                    setAddCatOpen(true);
+                  }}
+                >
+                  <Plus size={14} /> Add category
+                </Button>
+              </div>
             </header>
 
-            <div className="relative px-4 pb-4">
-              <Search size={16} className="pointer-events-none absolute left-7 top-2.5 text-muted" />
+            <div className="relative px-4 pb-3 pt-3">
+              <Search size={16} className="pointer-events-none absolute left-7 top-1/2 -translate-y-1/2 text-muted" />
               <Input
                 type="search"
                 aria-label="Search merchant categories"
                 placeholder="Search by name, ID, or order #"
                 value={catSearch}
                 onChange={(e) => setCatSearch(e.target.value)}
-                className="pl-9"
+                className="pl-9 max-lg:h-11 max-lg:rounded-full"
               />
             </div>
 
             <div
               className={cn(
-                "h-[460px] overflow-y-auto border-t border-line bg-canvas/40 p-3",
-                catsLoading && "opacity-60"
+                "h-[360px] overflow-y-auto overscroll-contain border-t border-line p-2 transition-opacity max-lg:h-auto max-lg:overflow-visible lg:h-[calc(100vh-290px)] lg:min-h-[380px] lg:max-h-[560px]",
+                catsLoading && orderedCats.length > 0 && "opacity-60"
               )}
             >
               {catsLoading && orderedCats.length === 0 ? (
-                <div className="h-16 animate-pulse rounded-xl bg-hover" />
+                <div className="space-y-2 p-1">
+                  {[0, 1, 2, 3].map((n) => (
+                    <div key={n} className="h-14 animate-pulse rounded-lg bg-hover" />
+                  ))}
+                </div>
               ) : filteredCats.length === 0 ? (
-                <p className="py-10 text-center text-sm text-muted">
+                <p className="px-3 py-10 text-center text-sm text-muted">
                   {catSearch.trim()
                     ? `Nothing matches “${catSearch.trim()}”.`
-                    : "No categories yet. Use “Add category”."}
+                    : 'No categories yet. Use “Add category”.'}
                 </p>
               ) : (
-                <ul className="space-y-2">
+                <ul className="space-y-1 max-lg:space-y-2">
                   {filteredCats.map((mc) => {
                     const isActive = mc.is_active !== false;
                     return (
                       <li
                         key={mc.id}
-                        className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 hover:border-emerald-300"
+                        className="flex items-center gap-2.5 rounded-lg p-2 transition-colors hover:bg-hover max-lg:rounded-2xl max-lg:bg-canvas max-lg:p-3"
                       >
-                        <span className="w-6 shrink-0 text-center text-sm font-semibold tabular-nums text-emerald-700">
+                        <span
+                          title={`Display order #${mc.order}`}
+                          className="flex size-6 shrink-0 items-center justify-center rounded-md bg-emerald-100 font-mono text-xs font-semibold text-emerald-700 max-lg:rounded-full"
+                        >
                           {mc.order}
                         </span>
                         <Thumb src={mc.imageUrl} name={mc.label} />
@@ -390,22 +440,39 @@ export function MerchantCatalogManager({ merchantId }: { merchantId: string }) {
                           <p className={cn("truncate text-sm font-medium", isActive ? "text-ink" : "text-muted")}>
                             {mc.label}
                           </p>
-                          <p className="truncate text-xs text-muted" title={mc.category_id}>
+                          <p className="truncate font-mono text-xs text-muted" title={mc.category_id}>
                             #{mc.category_id.slice(-8)}
                           </p>
                         </div>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          title="Change position"
-                          aria-label={`Change position of ${mc.label}`}
-                          disabled={!canModify || orderedCats.length < 2}
-                          onClick={() => setCatSwapFromId(mc.id)}
-                        >
-                          <ArrowUpDown size={13} />
-                        </Button>
-                        <StatusToggle checked={isActive} itemName={mc.label} disabled onToggle={() => {}} />
+
+                        <div className="flex shrink-0 items-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            aria-label="Change Position"
+                            className="max-lg:size-10 max-lg:justify-center max-lg:rounded-full max-lg:p-0"
+                            disabled={!canModify || orderedCats.length < 2}
+                            onClick={() => setCatSwapFromId(mc.id)}
+                          >
+                            <ArrowUpDown size={13} /> <span className="max-lg:hidden">Change Position</span>
+                          </Button>
+                          <StatusToggle
+                            checked={isActive}
+                            itemName={mc.label}
+                            disabled={!canModify}
+                            onToggle={(nextActive) =>
+                              dispatch(
+                                toggleMerchantCategoryActiveThunk({
+                                  merchant_id: merchantId,
+                                  id: mc.id,
+                                  product_category: mc.category_id,
+                                  nextActive,
+                                })
+                              ).unwrap()
+                            }
+                          />
+                        </div>
                       </li>
                     );
                   })}
@@ -414,98 +481,124 @@ export function MerchantCatalogManager({ merchantId }: { merchantId: string }) {
             </div>
           </section>
 
-          {/* ================= SUB-CATEGORIES ================= */}
-          <section className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface">
-            <header className="flex flex-wrap items-center justify-between gap-3 p-4">
-              <div className="flex items-center gap-2">
-                <span className="flex size-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
-                  <Layers size={17} />
-                </span>
-                <h2 className="text-base font-semibold text-ink">Sub-Categories</h2>
-                <span className="rounded-full bg-hover px-2 py-0.5 text-xs font-medium text-muted">
-                  {orderedSubs.length}
-                </span>
-                <RefreshButton
-                  size="sm"
-                  isRefreshing={subsLoading && orderedSubs.length > 0}
-                  onRefresh={async () => {
-                    await dispatch(fetchMerchantSubsThunk(merchantId));
-                  }}
-                />
+          {/* ================= COLUMN 2: SUB-CATEGORIES CARD ================= */}
+          <section
+            className={cn(
+              "flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface max-lg:rounded-3xl",
+              mobileTab !== "subs" && "max-lg:hidden"
+            )}
+          >
+            <header className="flex flex-wrap items-start justify-between gap-2 px-4 pt-4">
+              <div className="space-y-1">
+                <h2 className="text-sm font-semibold text-ink max-lg:text-lg">Sub-Categories</h2>
+                <div className="flex items-center gap-2">
+                  <p className="text-xs text-muted">
+                    {orderedSubs.length} {orderedSubs.length === 1 ? "item" : "items"}
+                  </p>
+                  <RefreshButton
+                    size="sm"
+                    isRefreshing={subsLoading && orderedSubs.length > 0}
+                    onRefresh={async () => {
+                      await dispatch(fetchMerchantSubsThunk(merchantId));
+                    }}
+                  />
+                </div>
               </div>
-              <Button
-                size="sm"
-                disabled={!canModify || merchantActiveCategoryOptions.length === 0}
-                onClick={() => {
-                  setFilterCatId("");
-                  setPickedSubId("");
-                  setAddSubOpen(true);
-                }}
-              >
-                <Plus size={14} /> Add sub-category
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  className="max-lg:h-10 max-lg:rounded-full"
+                  disabled={!canModify || merchantActiveCategoryOptions.length === 0}
+                  onClick={() => {
+                    setFilterCatId("");
+                    setPickedSubId("");
+                    setAddSubOpen(true);
+                  }}
+                >
+                  <Plus size={14} /> Add sub-category
+                </Button>
+              </div>
             </header>
 
-            <div className="grid gap-2 px-4 pb-4 sm:grid-cols-2">
-              <SearchableSelect
-                aria-label="Filter sub-categories by category"
-                value={subFilterCatId}
-                onChange={setSubFilterCatId}
-                placeholder="Category: All"
-                options={[
-                  { value: "", label: "All Categories" },
-                  ...orderedCats.map((c) => ({ value: c.category_id, label: c.label })),
-                ]}
-              />
-              <div className="relative">
-                <Search size={16} className="pointer-events-none absolute left-3 top-2.5 text-muted" />
-                <Input
-                  type="search"
-                  aria-label="Search merchant sub-categories"
-                  placeholder="Search sub-category or order #"
-                  value={subSearch}
-                  onChange={(e) => setSubSearch(e.target.value)}
-                  className="pl-9"
+            <div className="space-y-1.5 px-4 pb-3 pt-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <SearchableSelect
+                  aria-label="Filter sub-categories by category"
+                  value={subFilterCatId}
+                  onChange={(catId) => setSubFilterCatId(catId)}
+                  placeholder="Category: All"
+                  options={[
+                    { value: "", label: "All Categories" },
+                    ...orderedCats.map((c) => ({
+                      value: c.category_id,
+                      label: `${c.label}`,
+                    })),
+                  ]}
                 />
+
+                <div className="relative">
+                  <Search
+                    size={16}
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+                  />
+                  <Input
+                    type="search"
+                    aria-label="Search merchant sub-categories"
+                    placeholder="Search sub-category or order #..."
+                    value={subSearch}
+                    onChange={(e) => setSubSearch(e.target.value)}
+                    className="pl-9 max-lg:h-11 max-lg:rounded-full"
+                  />
+                </div>
               </div>
+
               {(subFilterCatId || subSearch.trim()) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSubFilterCatId("");
-                    setSubSearch("");
-                  }}
-                  className="cursor-pointer justify-self-end text-xs text-muted underline hover:text-ink sm:col-span-2"
-                >
-                  Reset filter
-                </button>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubFilterCatId("");
+                      setSubSearch("");
+                    }}
+                    className="cursor-pointer text-xs text-muted underline hover:text-ink"
+                  >
+                    Reset filter
+                  </button>
+                </div>
               )}
             </div>
 
             <div
               className={cn(
-                "h-[460px] overflow-y-auto border-t border-line bg-canvas/40 p-3",
-                subsLoading && "opacity-60"
+                "h-[360px] overflow-y-auto overscroll-contain border-t border-line p-2 transition-opacity max-lg:h-auto max-lg:overflow-visible lg:h-[calc(100vh-290px)] lg:min-h-[380px] lg:max-h-[560px]",
+                subsLoading && orderedSubs.length > 0 && "opacity-60"
               )}
             >
               {subsLoading && orderedSubs.length === 0 ? (
-                <div className="h-16 animate-pulse rounded-xl bg-hover" />
+                <div className="space-y-2 p-1">
+                  {[0, 1, 2, 3].map((n) => (
+                    <div key={n} className="h-14 animate-pulse rounded-lg bg-hover" />
+                  ))}
+                </div>
               ) : filteredSubs.length === 0 ? (
-                <p className="py-10 text-center text-sm text-muted">
+                <p className="px-3 py-10 text-center text-sm text-muted">
                   {subSearch.trim()
                     ? `Nothing matches “${subSearch.trim()}”.`
-                    : "No sub-categories yet. Use “Add sub-category”."}
+                    : 'No sub-categories yet. Use “Add sub-category”.'}
                 </p>
               ) : (
-                <ul className="space-y-2">
+                <ul className="space-y-1 max-lg:space-y-2">
                   {filteredSubs.map((ms) => {
                     const isActive = ms.is_active !== false;
                     return (
                       <li
                         key={ms.id}
-                        className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 hover:border-emerald-300"
+                        className="flex items-center gap-2.5 rounded-lg p-2 transition-colors hover:bg-hover max-lg:rounded-2xl max-lg:bg-canvas max-lg:p-3"
                       >
-                        <span className="w-6 shrink-0 text-center text-sm font-semibold tabular-nums text-emerald-700">
+                        <span
+                          title={`Display order #${ms.order} in ${ms.resolvedCategoryName}`}
+                          className="flex size-6 shrink-0 items-center justify-center rounded-md bg-emerald-100 font-mono text-xs font-semibold text-emerald-700 max-lg:rounded-full"
+                        >
                           {ms.order}
                         </span>
                         <Thumb src={ms.imageUrl} name={ms.label} />
@@ -513,23 +606,42 @@ export function MerchantCatalogManager({ merchantId }: { merchantId: string }) {
                           <p className={cn("truncate text-sm font-medium", isActive ? "text-ink" : "text-muted")}>
                             {ms.label}
                           </p>
-                          <p className="truncate text-xs text-muted">{ms.resolvedCategoryName}</p>
+                          <p className="truncate text-xs text-muted" title={ms.resolvedCategoryName}>
+                            {ms.resolvedCategoryName}
+                          </p>
                         </div>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          title="Change position"
-                          aria-label={`Change position of ${ms.label}`}
-                          disabled={
-                            !canModify ||
-                            orderedSubs.filter((s) => s.resolvedCategoryId === ms.resolvedCategoryId).length < 2
-                          }
-                          onClick={() => setSubSwapFromId(ms.id)}
-                        >
-                          <ArrowUpDown size={13} />
-                        </Button>
-                        <StatusToggle checked={isActive} itemName={ms.label} disabled onToggle={() => {}} />
+                        <div className="flex shrink-0 items-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            aria-label="Change Position"
+                            className="max-lg:size-10 max-lg:justify-center max-lg:rounded-full max-lg:p-0"
+                            disabled={
+                              !canModify ||
+                              orderedSubs.filter((s) => s.resolvedCategoryId === ms.resolvedCategoryId).length < 2
+                            }
+                            onClick={() => setSubSwapFromId(ms.id)}
+                          >
+                            <ArrowUpDown size={13} /> <span className="max-lg:hidden">Change Position</span>
+                          </Button>
+                          <StatusToggle
+                            checked={isActive}
+                            itemName={ms.label}
+                            disabled={!canModify}
+                            onToggle={(nextActive) =>
+                              dispatch(
+                                toggleMerchantSubCategoryActiveThunk({
+                                  merchant_id: merchantId,
+                                  id: ms.id,
+                                  product_category: ms.resolvedCategoryId,
+                                  product_subcategory: ms.sub_category_id,
+                                  nextActive,
+                                })
+                              ).unwrap()
+                            }
+                          />
+                        </div>
                       </li>
                     );
                   })}
@@ -555,6 +667,7 @@ export function MerchantCatalogManager({ merchantId }: { merchantId: string }) {
             disabled={addCategoryOptions.length === 0 || savingCat}
             options={addCategoryOptions}
           />
+
           <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="secondary" onClick={() => setAddCatOpen(false)} disabled={savingCat}>
               Cancel

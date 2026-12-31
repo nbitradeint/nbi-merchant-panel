@@ -34,6 +34,8 @@ export const ENDPOINTS = {
     CATEGORIES: (merchantId: string) =>
       `/api/v1/categories-by-merchant?merchant_id=${encodeURIComponent(merchantId)}`,
     ASSIGN_CATEGORIES: `/api/v1/categories-by-merchant`,
+    CATEGORY_STATUS: (id: string) =>
+      `/api/v1/categories-by-merchant/${encodeURIComponent(id)}/status`,
     CHANGE_CATEGORY_ORDER: `/api/v1/categories-by-merchant/change-order`,
     SUB_CATEGORIES: (merchantId: string, categoryId?: string) => {
       const params = new URLSearchParams({ merchant_id: merchantId });
@@ -41,6 +43,8 @@ export const ENDPOINTS = {
       return `/api/v1/subcategories-by-merchant?${params.toString()}`;
     },
     ASSIGN_SUB_CATEGORIES: `/api/v1/subcategories-by-merchant`,
+    SUB_CATEGORY_STATUS: (id: string) =>
+      `/api/v1/subcategories-by-merchant/${encodeURIComponent(id)}/status`,
     CHANGE_SUB_CATEGORY_ORDER: `/api/v1/subcategories-by-merchant/change-order`,
   },
   PRODUCTS: {

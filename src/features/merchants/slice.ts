@@ -10,7 +10,10 @@ import {
   assignMerchantSubCategories,
   getMerchantCategories,
   getMerchantSubCategories,
-  changeMerchantCategoryOrder, changeMerchantSubCategoryOrder,
+  changeMerchantCategoryOrder,
+  changeMerchantSubCategoryOrder,
+  toggleMerchantCategoryActive,
+  toggleMerchantSubCategoryActive,
   type ChangeOrderPayload,
   type IMerchantCategory,
   type IMerchantSubCategory,
@@ -344,6 +347,55 @@ export const swapMerchantSubCategoryOrderThunk = createAsyncThunk(
   }
 );
 
+export const toggleMerchantCategoryActiveThunk = createAsyncThunk(
+  "merchants/toggleCategoryActive",
+  async (
+    payload: {
+      merchant_id: string;
+      id: string;
+      product_category: string;
+      nextActive: boolean;
+    },
+    { rejectWithValue }
+  ) => {
+    try {
+      await toggleMerchantCategoryActive(payload.merchant_id, payload.id, payload.nextActive);
+      return payload;
+    } catch (err) {
+      return rejectWithValue(
+        err instanceof Error ? err.message : "Failed to update category status"
+      );
+    }
+  }
+);
+
+export const toggleMerchantSubCategoryActiveThunk = createAsyncThunk(
+  "merchants/toggleSubCategoryActive",
+  async (
+    payload: {
+      merchant_id: string;
+      id: string;
+      product_category: string;
+      product_subcategory: string;
+      nextActive: boolean;
+    },
+    { rejectWithValue }
+  ) => {
+    try {
+      await toggleMerchantSubCategoryActive(
+        payload.merchant_id,
+        payload.id,
+        payload.nextActive
+      );
+      return payload;
+    } catch (err) {
+      return rejectWithValue(
+        err instanceof Error ? err.message : "Failed to update sub-category status"
+      );
+    }
+  }
+);
+
 const merchantsSlice = createSlice({
   name: "merchants",
   initialState,
@@ -468,6 +520,36 @@ const merchantsSlice = createSlice({
       .addCase(fetchMerchantRequestsPage.rejected, (state, action) => {
         state.requestsLoading = false;
         state.requestsError = (action.payload as string) || "Could not load merchant requests.";
+      })
+      .addCase(toggleMerchantCategoryActiveThunk.pending, (state, action) => {
+        const { product_category, nextActive } = action.meta.arg;
+        state.merchantCategories = state.merchantCategories.map((c) =>
+          c.category_id === product_category ? { ...c, is_active: nextActive } : c
+        );
+      })
+      .addCase(toggleMerchantCategoryActiveThunk.rejected, (state, action) => {
+        const { product_category, nextActive } = action.meta.arg;
+        state.merchantCategories = state.merchantCategories.map((c) =>
+          c.category_id === product_category ? { ...c, is_active: !nextActive } : c
+        );
+      })
+      .addCase(toggleMerchantSubCategoryActiveThunk.pending, (state, action) => {
+        const { product_category, product_subcategory, nextActive } = action.meta.arg;
+        state.merchantSubCategories = state.merchantSubCategories.map((s) =>
+          s.sub_category_id === product_subcategory &&
+          (!s.category_id || s.category_id === product_category)
+            ? { ...s, is_active: nextActive }
+            : s
+        );
+      })
+      .addCase(toggleMerchantSubCategoryActiveThunk.rejected, (state, action) => {
+        const { product_category, product_subcategory, nextActive } = action.meta.arg;
+        state.merchantSubCategories = state.merchantSubCategories.map((s) =>
+          s.sub_category_id === product_subcategory &&
+          (!s.category_id || s.category_id === product_category)
+            ? { ...s, is_active: !nextActive }
+            : s
+        );
       });
   },
 });

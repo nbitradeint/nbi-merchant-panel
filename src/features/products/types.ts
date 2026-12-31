@@ -1,5 +1,15 @@
 export type LessType = "FIXED" | "PERCENTAGE";
 
+export interface PopulatedMerchantRef {
+  _id: string;
+  shop_name?: string;
+}
+
+export interface PopulatedTypeRef {
+  _id: string;
+  type_name?: string;
+}
+
 export interface ProductRetail {
   price: number;
   less_type: LessType;
@@ -23,8 +33,8 @@ export interface ProductWholesale {
 
 export interface IProduct {
   _id?: string;
-  merchant_id: string;
-  type_id: string;
+  merchant_id: string | PopulatedMerchantRef;
+  type_id: string | PopulatedTypeRef;
   product_category: string;
   product_subcategory: string;
   product_title: string;
@@ -50,11 +60,42 @@ export interface IProduct {
 
 export type ProductSubmitPayload = Omit<
   IProduct,
-  "_id" | "is_active" | "barcode" | "product_slug" | "created_at" | "updated_at" | "web_img" | "app_img"
+  | "_id"
+  | "is_active"
+  | "barcode"
+  | "product_slug"
+  | "created_at"
+  | "updated_at"
+  | "web_img"
+  | "app_img"
+  | "merchant_id"
+  | "type_id"
 > & {
+  merchant_id: string;
+  type_id: string;
   web_img?: string;
   app_img?: string;
   web_img_file?: File | null;
   app_img_file?: File | null;
   details_img_files?: File[];
 };
+
+export function getProductMerchantId(raw: IProduct["merchant_id"] | undefined): string {
+  if (!raw) return "";
+  return typeof raw === "string" ? raw : raw._id ?? "";
+}
+
+export function getProductMerchantName(raw: IProduct["merchant_id"] | undefined): string | undefined {
+  if (!raw || typeof raw === "string") return undefined;
+  return raw.shop_name;
+}
+
+export function getProductTypeId(raw: IProduct["type_id"] | undefined): string {
+  if (!raw) return "";
+  return typeof raw === "string" ? raw : raw._id ?? "";
+}
+
+export function getProductTypeName(raw: IProduct["type_id"] | undefined): string | undefined {
+  if (!raw || typeof raw === "string") return undefined;
+  return raw.type_name;
+}

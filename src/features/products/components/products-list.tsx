@@ -20,9 +20,9 @@ import {
   setProductSearch,
   updateProductStatusThunk,
 } from "../slice";
-import type { IProduct } from "../types";
 import { ProductDialog } from "./product-dialog";
 import { ProductsTable } from "./products-table";
+import { getProductMerchantId, getProductTypeId, type IProduct } from "../types";
 
 export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
   const dispatch = useAppDispatch();
@@ -94,11 +94,12 @@ export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
     void dispatch(fetchProductsPage({ page, limit, search: debouncedSearch, merchantId }));
   }, [dispatch, page, limit, debouncedSearch, merchantId, lastQueryKey, currentQueryKey]);
 
-  const handleToggleProductActive = async (p: IProduct, nextActive: boolean) => {
+   const handleToggleProductActive = async (p: IProduct, nextActive: boolean) => {
     if (!p._id) return;
 
     if (nextActive) {
-      const merchant = allMerchants.find((m) => m._id === p.merchant_id);
+      const merchantId = getProductMerchantId(p.merchant_id);
+      const merchant = allMerchants.find((m) => m._id === merchantId);
       if (merchant && (merchant.is_active === false || merchant.is_banned || merchant.is_closed)) {
         toast.error(
           `Cannot activate "${p.product_title}" because merchant "${merchant.shop_name}" is inactive or banned.`
@@ -106,21 +107,28 @@ export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
         return;
       }
 
-      const typeObj = allTypes.find((t) => t.id === p.type_id);
+      const typeId = getProductTypeId(p.type_id);
+      const typeObj = allTypes.find((t) => t.id === typeId);
       if (typeObj && !typeObj.isActive) {
-        toast.error(`Cannot activate "${p.product_title}" because Product Type "${typeObj.name}" is inactive.`);
+        toast.error(
+          `Cannot activate "${p.product_title}" because Product Type "${typeObj.name}" is inactive.`
+        );
         return;
       }
 
       const catObj = allCategories.find((c) => c.id === p.product_category);
       if (catObj && !catObj.isActive) {
-        toast.error(`Cannot activate "${p.product_title}" because Category "${catObj.name}" is inactive.`);
+        toast.error(
+          `Cannot activate "${p.product_title}" because Category "${catObj.name}" is inactive.`
+        );
         return;
       }
 
       const subObj = allSubCategories.find((s) => s.id === p.product_subcategory);
       if (subObj && !subObj.isActive) {
-        toast.error(`Cannot activate "${p.product_title}" because Sub-Category "${subObj.name}" is inactive.`);
+        toast.error(
+          `Cannot activate "${p.product_title}" because Sub-Category "${subObj.name}" is inactive.`
+        );
         return;
       }
     }

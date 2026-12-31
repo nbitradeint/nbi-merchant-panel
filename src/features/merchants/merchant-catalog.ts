@@ -166,14 +166,14 @@ export async function assignMerchantSubCategories(payload: {
 
 export async function toggleMerchantCategoryActive(
   merchantId: string,
-  recordId: string,
+  id: string,
   is_active: boolean
 ) {
   const res = await fetch(`/api/merchants/${encodeURIComponent(merchantId)}/categories`, {
     method: "PATCH",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id: recordId, is_active }),
+    body: JSON.stringify({ id, is_active }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => null);
@@ -184,14 +184,14 @@ export async function toggleMerchantCategoryActive(
 
 export async function toggleMerchantSubCategoryActive(
   merchantId: string,
-  recordId: string,
+  id: string,
   is_active: boolean
 ) {
   const res = await fetch(`/api/merchants/${encodeURIComponent(merchantId)}/sub-categories`, {
     method: "PATCH",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id: recordId, is_active }),
+    body: JSON.stringify({ id, is_active }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => null);
