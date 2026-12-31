@@ -1,3 +1,4 @@
+
 "use client";
 import { Eye, Phone } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -69,7 +70,17 @@ const formatDate = (value: string) =>
     ? new Date(value).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })
     : "-";
 
-export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
+export function OrdersList({
+  merchantId = "",
+  sellerInfo = null,
+}: {
+  merchantId?: string;
+  sellerInfo: object | null;
+}) {
+
+
+  console.log("seller",sellerInfo)
+
   const [orders, setOrders] = useState<Order[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -219,10 +230,22 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
 
   return (
     <>
-      <PageHeader
-        title="Orders"
-        description="Track the orders placed with your shop."
-        action={
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <PageHeader title="Orders" description="Track the orders placed with your shop." />
+        </div>
+        {/* Mobile: compact button */}
+        <div className="shrink-0 md:hidden">
+          <RefreshButton
+            size="sm"
+            isRefreshing={loading && orders.length > 0}
+            onRefresh={async () => {
+              await load();
+            }}
+          />
+        </div>
+        {/* Desktop: button with label */}
+        <div className="hidden shrink-0 md:block">
           <RefreshButton
             size="md"
             label="Refresh"
@@ -231,8 +254,8 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
               await load();
             }}
           />
-        }
-      />
+        </div>
+      </div>
 
       <div className="mb-3 flex flex-col gap-3 md:mb-4 md:rounded-2xl md:border md:border-line md:bg-surface md:p-3 lg:flex-row lg:items-center lg:justify-between">
         <SearchInput
@@ -431,6 +454,7 @@ export function OrdersList({ merchantId = "" }: { merchantId?: string }) {
           order={selected.raw}
           onClose={() => setSelectedId(null)}
           onUpdate={updateStatus}
+          sellerInfo= {sellerInfo}
         />
       )}
 

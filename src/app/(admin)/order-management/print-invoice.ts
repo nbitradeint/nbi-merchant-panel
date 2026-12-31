@@ -1,10 +1,12 @@
+
+
 // Change these to your real business details
 const BRAND = {
   name: "nbibd",
   tagline: "Thank you for shopping with us",
   email: "nbitradeint@gmail.com",
   contact: "+8801979636606",
-  logo: "/logo.png", 
+  logo: "/logo.png",
 };
 
 export type Seller = {
@@ -12,6 +14,7 @@ export type Seller = {
   phone?: string;
   email?: string;
   address?: string;
+  role?: string;
 };
 
 const esc = (v: unknown) =>
@@ -32,13 +35,17 @@ export function printInvoice(order: any, seller?: Seller) {
   const payment = order.order_id?.payment ?? {};
   const paid = payment.status === "PAID";
 
-  // Fallback field names are guesses: match them to your merchant data
+  // Merchant details from the order (when the API populates merchant_id)
   const m: any = order.merchant ?? (typeof order.merchant_id === "object" ? order.merchant_id : {}) ?? {};
+
+  // Use the passed user only if it is a merchant (or has no role)
+  const s: Seller = !seller?.role || seller.role === "merchant" ? seller ?? {} : {};
+
   const shop: Seller = {
-    name: seller?.name || m.shop_name || m.business_name || m.name,
-    phone: seller?.phone || m.phone || m.mobile,
-    email: seller?.email || m.email,
-    address: seller?.address || (typeof m.address === "string" ? m.address : ""),
+    name: s.name || m.shop_name || m.business_name || m.name,
+    phone: s.phone || m.phone || m.mobile,
+    email: s.email || m.email,
+    address: s.address || (typeof m.address === "string" ? m.address : ""),
   };
 
   const logoUrl = `${window.location.origin}${BRAND.logo}`;
@@ -101,7 +108,7 @@ export function printInvoice(order: any, seller?: Seller) {
       <h2>INVOICE</h2>
       <div><b>${esc(order.sub_order_number)}</b></div>
       <div class="muted">Order: ${esc(order.order_id?.order_number)}</div>
-      <div class="muted">Date: ${date(order.order_id?.createdAt ?? order.createdAt)}</div>
+      <div class="muted">Date: ${date(order.order_id?.createdAt ?? order.order_id?.created_at ?? order.createdAt ?? order.created_at)}</div>
     </div>
   </header>
 
