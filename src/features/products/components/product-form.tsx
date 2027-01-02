@@ -865,10 +865,10 @@ export function ProductForm({
                   <input type="checkbox" {...register("show_on_web")} className="size-4 accent-[#16a34a]" />
                   Show on Web
                 </label>
-                <label className="flex cursor-pointer items-center gap-2">
+                {/* <label className="flex cursor-pointer items-center gap-2">
                   <input type="checkbox" {...register("favourite_product_by_nbi")} className="size-4 accent-[#16a34a]" />
                   Favourite by NBI
-                </label>
+                </label> */}
                 <label className="flex cursor-pointer items-center gap-2">
                   <input type="checkbox" {...register("favourite_product_by_merchant")} className="size-4 accent-[#16a34a]" />
                   Favourite by Merchant

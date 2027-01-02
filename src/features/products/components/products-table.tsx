@@ -117,7 +117,7 @@ export function ProductsTable({
               <th className="px-4 py-3 text-left font-medium">Wholesale</th>
               <th className="px-4 py-3 text-left font-medium">Status</th>
               <th className="whitespace-nowrap px-4 py-3 text-center font-medium">
-                Favorite by NBI
+                Favorite by Merchant
               </th>
               <th className="px-4 py-3 text-right font-medium">Edit</th>
             </tr>

@@ -150,15 +150,15 @@ export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
     const id = p._id;
     if (!id || togglingFavIds[id]) return;
 
-    const nextFav = !p.favourite_product_by_nbi;
+    const nextFav = !p.favourite_product_by_merchant;
     setTogglingFavIds((prev) => ({ ...prev, [id]: true }));
     try {
       await dispatch(
         updateProductStatusThunk({
           id,
           flags: {
-            favourite_product_by_merchant: Boolean(p.favourite_product_by_merchant),
-            favourite_product_by_nbi: nextFav,
+            favourite_product_by_merchant: nextFav,
+            favourite_product_by_nbi: Boolean(p.favourite_product_by_nbi),
             show_on_web: p.show_on_web ?? true,
             is_active: p.is_active ?? true,
           },
@@ -166,11 +166,11 @@ export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
       ).unwrap();
       toast.success(
         nextFav
-          ? `"${p.product_title}" added to Favorite by NBI`
-          : `"${p.product_title}" removed from Favorite by NBI`
+          ? `"${p.product_title}" added to Favorite by Merchant`
+          : `"${p.product_title}" removed from Favorite by Merchant`
       );
     } catch (err) {
-      toast.error(typeof err === "string" ? err : "Failed to update Favorite by NBI");
+      toast.error(typeof err === "string" ? err : "Failed to update Favorite by Merchant");
     } finally {
       setTogglingFavIds((prev) => {
         const next = { ...prev };
@@ -181,7 +181,7 @@ export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
   };
 
   const renderFavoriteButton = (p: IProduct) => {
-    const isFav = Boolean(p.favourite_product_by_nbi);
+    const isFav = Boolean(p.favourite_product_by_merchant);
     const isBusy = Boolean(p._id && togglingFavIds[p._id]);
 
     return (
@@ -189,8 +189,8 @@ export function ProductsList({ merchantId = "" }: { merchantId?: string }) {
         type="button"
         disabled={isBusy}
         onClick={() => void handleToggleFavoriteByNbi(p)}
-        title={isFav ? "Remove from Favorite by NBI" : "Add to Favorite by NBI"}
-        aria-label={isFav ? "Remove from Favorite by NBI" : "Add to Favorite by NBI"}
+        title={isFav ? "Remove from Favorite by Merchant" : "Add to Favorite by Merchant"}
+        aria-label={isFav ? "Remove from Favorite by Merchant" : "Add to Favorite by Merchant"}
         aria-pressed={isFav}
         className={cn(
           "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-all active:scale-90 disabled:cursor-not-allowed disabled:opacity-50 max-md:size-10 max-md:rounded-full",
